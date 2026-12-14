@@ -159,6 +159,11 @@
     font-weight: 500;
     color: var(--muted);
   }
+  #parts-list { padding: 0 4px; }
+  #parts-list[hidden] { display: none; }
+  .part-chip { padding: 7px 10px; border-radius: 20px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); font-size: 11px; }
+  .part-chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+
   .badge.hd {
     background: var(--accent-soft);
     border-color: transparent;
@@ -437,6 +442,7 @@
     <button class="watch-btn" id="watch-btn">
       <span id="watch-btn-label">Watch Now</span>
     </button>
+    <div id="parts-list" class="preview-badges" hidden></div>
 
   </div>
 </div>
@@ -484,6 +490,7 @@
         <button class="icon-btn" id="mute-btn" aria-label="Mute">🔊</button>
         <button class="icon-btn" id="fullscreen-btn" aria-label="Fullscreen">⛶</button>
         <button class="icon-btn" id="pip-btn" aria-label="Picture-in-Picture">⛶</button>
+        <button class="icon-btn" id="download-btn" aria-label="Download">⇩</button>
       </div>
     </div>
 
@@ -508,38 +515,36 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-  /* ── Config ── */
-  const STREAM_SERVER_URL = "https://tgfilestor-a18.a.jrnm.app/";
+  /* ── FinityPost configuration ── */
+  const params = new URLSearchParams(window.location.search);
+  const STREAM_SERVER = (params.get("stream") || "https://finity-server.i.onjrnm.co.uk").replace(/\/+$/, "");
   const ADSGRAM_BLOCK_ID_1 = "int-37243";
   const ADSGRAM_BLOCK_ID_2 = "int-41737";
 
-  const params        = new URLSearchParams(window.location.search);
-  const STREAM_SERVER  = (params.get("stream") || STREAM_SERVER_URL).replace(/\/+$/, "");
-
   const tg = window.Telegram?.WebApp;
-  if (tg) { tg.expand(); tg.ready(); }
+  if (tg) { tg.expand(); tg.ready(); tg.disableVerticalSwipes?.(); }
 
   function getStartParam() {
-    const fromUrl = params.get("msg");
-    if (fromUrl) return fromUrl;
+    const direct = params.get("startapp") || params.get("msg");
+    if (direct) return direct;
     const fromUnsafe = tg?.initDataUnsafe?.start_param;
     if (fromUnsafe) return fromUnsafe;
     try {
-      const initData = tg?.initData || "";
-      const parsed = new URLSearchParams(initData);
+      const parsed = new URLSearchParams(tg?.initData || "");
       const sp = parsed.get("start_param");
       if (sp) return sp;
     } catch (e) {}
     try {
-      const hash = window.location.hash.replace("#", "");
-      const hashParams = new URLSearchParams(hash);
-      const sp = hashParams.get("tgWebAppStartParam") || hashParams.get("start_param");
-      if (sp) return sp;
-    } catch (e) {}
-    return null;
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      return hashParams.get("tgWebAppStartParam") || hashParams.get("start_param");
+    } catch (e) { return null; }
   }
 
-  const msgId = getStartParam();
+  const startParam = getStartParam();
+  const startParts = (startParam || "").split("_");
+  const postNo = Number(startParts[0]);
+  let currentPart = Number(startParts[1] || 1);
+  const initData = () => tg?.initData || "";
 
   let AdController1 = null;
   let AdController2 = null;
@@ -604,6 +609,7 @@ document.addEventListener("DOMContentLoaded", function () {
     muteBtn: document.getElementById("mute-btn"),
     fullscreenBtn: document.getElementById("fullscreen-btn"),
     pipBtn: document.getElementById("pip-btn"),
+    downloadBtn: document.getElementById("download-btn"),
     bufferingSpinner: document.getElementById("buffering-spinner"),
     playerErrorOverlay: document.getElementById("player-error-overlay"),
     playerErrMsg: document.getElementById("player-err-msg"),
@@ -616,24 +622,28 @@ document.addEventListener("DOMContentLoaded", function () {
   let isScrubbing = false;
   let kbHintTimeout = null;
 
-  if (!msgId) {
+  tg?.BackButton?.onClick(() => els.backBtn.click());
+  tg?.BackButton?.hide();
+
+  if (!postNo || !startParam) {
     showError("No Video Selected", "Open a shared video link from the bot to start watching.");
   } else {
-    loadInfo(msgId);
+    loadInfo();
   }
 
-  async function loadInfo(id) {
+  async function loadInfo() {
     try {
       const controller = new AbortController();
-      const timeoutId  = setTimeout(() => controller.abort(), 15000);
-      const res = await fetch(`${STREAM_SERVER}/info?msg=${id}`, { signal: controller.signal });
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const res = await fetch(`${STREAM_SERVER}/api/posts/${postNo}`, { signal: controller.signal });
       clearTimeout(timeoutId);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       videoInfo = await res.json();
+      if (!videoInfo.parts?.length) throw new Error("No parts found");
+      if (!videoInfo.parts.some(p => Number(p.part_no) === currentPart)) currentPart = Number(videoInfo.parts[0].part_no);
     } catch (e) {
-      console.error("Failed to load video info", e);
-      const msg = e.name === "AbortError" ? "The server took too long to respond." : "Video deleted or link invalid.";
-      showError("Video Not Found", msg);
+      console.error("Failed to load post info", e);
+      showError("Post Not Found", e.name === "AbortError" ? "The server took too long to respond." : "This post is unavailable or the link is invalid.");
       return;
     }
     populatePreview(videoInfo);
@@ -641,22 +651,25 @@ document.addEventListener("DOMContentLoaded", function () {
     els.previewOverlay.style.display = "flex";
   }
 
-  function populatePreview(info) {
-    els.title.textContent = info.title || "Video";
-    els.playerTitleMini.textContent = info.title || "Video";
-    els.size.textContent = fmtSize(info.size);
-    
-    const dur = fmtDur(info.duration);
-    if (dur) {
-      els.dur.textContent = dur;
-      els.durChip.textContent = dur;
-      els.durChip.hidden = false;
-    }
+  function selectedPart() { return videoInfo?.parts?.find(p => Number(p.part_no) === currentPart) || videoInfo?.parts?.[0]; }
 
-    const thumbUrl = `${STREAM_SERVER}/thumb?msg=${msgId}`;
-    els.thumbImg.onload  = () => { els.thumbImg.hidden = false; els.thumbFallback.style.display = "none"; };
-    els.thumbImg.onerror = () => { els.thumbImg.hidden = true;  els.thumbFallback.style.display = "flex"; };
+  function populatePreview(info) {
+    const part = selectedPart();
+    els.title.textContent = info.title || part?.title || `Post ${postNo}`;
+    els.playerTitleMini.textContent = info.title || `Post ${postNo}`;
+    els.size.textContent = fmtSize(part?.size ?? info.size);
+    const dur = fmtDur(part?.duration ?? info.duration);
+    if (dur) { els.dur.textContent = dur; els.durChip.textContent = dur; els.durChip.hidden = false; }
+    const thumbUrl = `${STREAM_SERVER}/thumb/${postNo}`;
+    els.thumbImg.onload = () => { els.thumbImg.hidden = false; els.thumbFallback.style.display = "none"; };
+    els.thumbImg.onerror = () => { els.thumbImg.hidden = true; els.thumbFallback.style.display = "flex"; };
     els.thumbImg.src = thumbUrl;
+    const list = document.getElementById("parts-list");
+    if (info.parts.length > 1) {
+      list.hidden = false;
+      list.innerHTML = info.parts.map(p => `<button class="part-chip ${Number(p.part_no) === currentPart ? "active" : ""}" data-part="${p.part_no}">Part ${p.part_no}</button>`).join("");
+      list.querySelectorAll("[data-part]").forEach(btn => btn.addEventListener("click", () => { currentPart = Number(btn.dataset.part); populatePreview(videoInfo); }));
+    } else { list.hidden = true; list.innerHTML = ""; }
   }
 
   function runAd(controller, label) {
@@ -669,14 +682,8 @@ document.addEventListener("DOMContentLoaded", function () {
         clearTimeout(safetyTimer);
         resolve();
       };
-      const safetyTimer = setTimeout(() => {
-        console.warn(`Adsgram (${label}): no response in time, skipping`);
-        finish();
-      }, 8000);
-      controller.show().then(finish).catch((result) => {
-        console.warn(`Adsgram (${label}): ad not completed`, result);
-        finish();
-      });
+      const safetyTimer = setTimeout(() => { console.warn(`Adsgram (${label}): timeout, skipping`); finish(); }, 8000);
+      controller.show().then(finish).catch((result) => { console.warn(`Adsgram (${label}): ad not completed`, result); finish(); });
     });
   }
 
@@ -685,26 +692,30 @@ document.addEventListener("DOMContentLoaded", function () {
     els.watchBtnLabel.textContent = "Loading...";
     runAd(AdController1, "block " + ADSGRAM_BLOCK_ID_1)
       .then(() => runAd(AdController2, "block " + ADSGRAM_BLOCK_ID_2))
-      .then(() => {
-        els.previewOverlay.style.display = "none";
-        openPlayer();
-      });
+      .then(() => openPlayer(currentPart));
   });
 
   els.retryBtn.addEventListener("click", () => {
     document.getElementById("error").style.display = "none";
     document.getElementById("loading").style.display = "flex";
-    loadInfo(msgId);
+    loadInfo();
   });
 
-  function openPlayer() {
-    els.vid.src = `${STREAM_SERVER}/stream?msg=${msgId}`;
-    els.playerWrap.style.display = "block";
-    showControls(true);
-    showKbHint();
-    const playPromise = els.vid.play();
-    if (playPromise && playPromise.catch) {
-      playPromise.catch(() => {});
+  async function openPlayer(partNo) {
+    currentPart = Number(partNo || currentPart);
+    try {
+      const res = await fetch(`${STREAM_SERVER}/api/stream-token/${postNo}/${currentPart}`, { method: "POST", headers: { "X-Telegram-Init-Data": initData() } });
+      if (!res.ok) throw new Error("Could not authorize this stream");
+      const tokenData = await res.json();
+      els.vid.src = `${STREAM_SERVER}/stream/${postNo}/${currentPart}?token=${encodeURIComponent(tokenData.token)}`;
+      els.playerWrap.style.display = "block";
+      tg?.BackButton?.show();
+      showControls(true);
+      showKbHint();
+      const playPromise = els.vid.play();
+      if (playPromise && playPromise.catch) playPromise.catch(() => {});
+    } catch (e) {
+      showError("Playback unavailable", e.message || "Could not authorize this video.");
     }
   }
 
@@ -722,6 +733,7 @@ document.addEventListener("DOMContentLoaded", function () {
     els.watchBtnLabel.textContent = "Watch Now";
     els.playerErrorOverlay.style.display = "none";
     els.vid.src = "";
+    tg?.BackButton?.hide();
   });
 
   let hideTimer = null;
@@ -864,6 +876,20 @@ document.addEventListener("DOMContentLoaded", function () {
       els.vid.requestPictureInPicture().catch((err) => { console.warn("PiP failed:", err); });
     }
     showControls(false);
+  });
+
+  els.downloadBtn.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    try {
+      await runAd(AdController2, "download");
+      const res = await fetch(`${STREAM_SERVER}/api/download-token/${postNo}/${currentPart}`, { method: "POST", headers: { "X-Telegram-Init-Data": initData() } });
+      if (!res.ok) throw new Error("Could not create a download link");
+      const data = await res.json();
+      window.location.href = `https://t.me/${data.bot}?start=${encodeURIComponent("d_" + data.token)}`;
+    } catch (err) {
+      console.warn("Download failed", err);
+      showError("Download unavailable", err.message || "Please try again.");
+    }
   });
 
   document.addEventListener("keydown", (e) => {
