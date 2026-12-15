@@ -520,6 +520,8 @@ document.addEventListener("DOMContentLoaded", function () {
   const STREAM_SERVER = (params.get("stream") || "https://finity-server.i.onjrnm.co.uk").replace(/\/+$/, "");
   const ADSGRAM_BLOCK_ID_1 = "int-37243";
   const ADSGRAM_BLOCK_ID_2 = "int-41737";
+  const ADSGRAM_BLOCK_ID_3 = "int-65596";
+  const ADSGRAM_BLOCK_ID_4 = "int-65595";
 
   const tg = window.Telegram?.WebApp;
   if (tg) { tg.expand(); tg.ready(); tg.disableVerticalSwipes?.(); }
@@ -548,12 +550,20 @@ document.addEventListener("DOMContentLoaded", function () {
 
   let AdController1 = null;
   let AdController2 = null;
+  let AdController3 = null;
+  let AdController4 = null;
   try {
     AdController1 = window.Adsgram?.init({ blockId: ADSGRAM_BLOCK_ID_1 }) || null;
   } catch (e) { console.warn("Adsgram init failed (block 1)", e); }
   try {
     AdController2 = window.Adsgram?.init({ blockId: ADSGRAM_BLOCK_ID_2 }) || null;
   } catch (e) { console.warn("Adsgram init failed (block 2)", e); }
+  try {
+    AdController3 = window.Adsgram?.init({ blockId: ADSGRAM_BLOCK_ID_3 }) || null;
+  } catch (e) { console.warn("Adsgram init failed (block 3)", e); }
+  try {
+    AdController4 = window.Adsgram?.init({ blockId: ADSGRAM_BLOCK_ID_4 }) || null;
+  } catch (e) { console.warn("Adsgram init failed (block 4)", e); }
 
   function fmtSize(b) {
     if (b == null || isNaN(b)) return "—";
@@ -692,6 +702,8 @@ document.addEventListener("DOMContentLoaded", function () {
     els.watchBtnLabel.textContent = "Loading...";
     runAd(AdController1, "block " + ADSGRAM_BLOCK_ID_1)
       .then(() => runAd(AdController2, "block " + ADSGRAM_BLOCK_ID_2))
+      .then(() => runAd(AdController3, "block " + ADSGRAM_BLOCK_ID_3))
+      .then(() => runAd(AdController4, "block " + ADSGRAM_BLOCK_ID_4))
       .then(() => openPlayer(currentPart));
   });
 
