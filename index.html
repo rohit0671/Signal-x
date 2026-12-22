@@ -1,968 +1,1120 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta name="de823eda56d0a27291a7cbc940ccee0d47bd2849" content="de823eda56d0a27291a7cbc940ccee0d47bd2849" />
+<meta name="de823eda56d0a27291a7cbc940ccee0d47bd2849" content="de823eda56d0a27291a7cbc940ccee0d47bd2849" />
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Video Player</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#0b0b12" />
+<meta name="referrer" content="no-referrer" />
+<!-- Server address. Leave empty when this page is served by the server itself (/mini_app/).
+     For GitHub Pages / other hosting put the server URL here, or open the page with ?api=https://... -->
+<meta name="finity-api" content="" />
+<title>Finity Post</title>
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
 <script src="https://sad.adsgram.ai/js/sad.min.js" defer></script>
 <style>
-  :root {
-    --bg:        #0e0e0e;
-    --surface:   #1a1a1a;
-    --surface-2: #222222;
-    --border:    #2a2a2a;
-    --accent:    #6c63ff;
-    --accent-soft: rgba(108,99,255,0.12);
-    --text:      #f0f0f0;
-    --muted:     #888888;
-    --danger:    #ef4444;
-    --r-lg: 16px;
-    --r-md: 12px;
-    --r-sm: 8px;
-    --safe-b: env(safe-area-inset-bottom, 0px);
-    --safe-t: env(safe-area-inset-top, 0px);
-  }
+:root{
+  --bg:#0b0b12; --surface:#14141f; --surface2:#1c1c2b; --line:#2a2a3d;
+  --text:#f2f2f7; --muted:#9a9ab0; --accent:#7c5cff; --accent2:#a08bff;
+  --ok:#3ddc97; --danger:#ff5c7a; --radius:16px;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  overscroll-behavior:none;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible,[role=button]:focus-visible,[role=slider]:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+svg.i{width:24px;height:24px;fill:currentColor;flex:none}
+.screen{min-height:100dvh;display:flex;flex-direction:column}
 
-  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+/* ---------- loading ---------- */
+#loading{align-items:center;justify-content:center;padding:24px;gap:18px}
+.skel{width:min(420px,100%);border-radius:var(--radius);background:var(--surface);overflow:hidden}
+.skel .a{aspect-ratio:16/9;background:linear-gradient(100deg,#171726 30%,#222236 50%,#171726 70%);background-size:300% 100%;animation:sh 1.3s infinite}
+.skel .b{height:16px;margin:16px;border-radius:8px;background:#1d1d2e}
+.skel .c{height:44px;margin:0 16px 16px;border-radius:12px;background:#1d1d2e}
+@keyframes sh{from{background-position:100% 0}to{background-position:0 0}}
 
-  html, body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    height: 100%;
-    overflow-x: hidden;
-  }
+/* ---------- error ---------- */
+#fatal{align-items:center;justify-content:center;text-align:center;padding:32px;gap:10px}
+#fatal .ic{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:rgba(255,92,122,.12);color:var(--danger);margin-bottom:6px}
+#fatal .ic svg{width:32px;height:32px}
+#fatal h2{margin:0;font-size:20px}
+#fatal p{margin:0;color:var(--muted);max-width:340px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 22px;border-radius:14px;
+  background:var(--accent);color:#fff;font-weight:700;letter-spacing:.2px;transition:transform .08s,opacity .2s,background .2s}
+.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.55;pointer-events:none}
+.btn.ghost{background:var(--surface2);color:var(--text);font-weight:600}
+.btn.small{height:38px;padding:0 14px;border-radius:11px;font-size:14px}
+.btn.block{width:100%}
+.link{color:var(--accent2);font-weight:600;padding:8px}
 
-  button { font-family: inherit; border: none; background: none; color: inherit; cursor: pointer; }
+/* ---------- preview ---------- */
+#preview{align-items:center;justify-content:center;padding:calc(18px + var(--safe-t)) 16px calc(18px + var(--safe-b))}
+.card{width:min(440px,100%);background:var(--surface);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.thumb{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#1d1840,#12121e);overflow:hidden}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
+.thumb img.loaded{opacity:1}
+.thumb .fb{position:absolute;inset:0;display:grid;place-items:center;color:#4b4378}
+.thumb .fb svg{width:56px;height:56px}
+.thumb .shade{position:absolute;inset:auto 0 0 0;height:50%;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+.thumb .play{position:absolute;inset:0;display:grid;place-items:center}
+.thumb .play span{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:rgba(124,92,255,.9);box-shadow:0 8px 28px rgba(124,92,255,.5)}
+.thumb .play svg{width:30px;height:30px;margin-left:3px}
+.thumb .chip{position:absolute;left:12px;bottom:12px;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.6);font-size:12px;font-weight:600;backdrop-filter:blur(6px)}
+.body{padding:16px 18px 18px}
+.title{margin:0 0 10px;font-size:19px;line-height:1.3;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.meta span{padding:5px 10px;border-radius:999px;background:var(--surface2);color:var(--muted);font-size:12.5px;font-weight:600}
+.actions{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.actions .link{align-self:center}
 
-  /* ── Loading ── */
-  #loading {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    min-height: 100vh; gap: 16px; color: var(--muted);
-  }
-  .spinner {
-    width: 38px; height: 38px;
-    border: 3px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
+/* ---------- player screen ---------- */
+#playerScreen{height:100dvh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.player{position:sticky;top:0;z-index:20;background:#000;aspect-ratio:16/9;width:100%;max-height:60dvh;margin-top:0;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.player:fullscreen,.player:-webkit-full-screen{max-height:none;width:100vw;height:100vh;aspect-ratio:auto}
+.player video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.player .tap{position:absolute;inset:0;z-index:2}
+.pad-top{height:var(--safe-t);background:#000}
+.spin{position:absolute;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none}
+.spin i{width:46px;height:46px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#fff;animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.ripple{position:absolute;top:0;bottom:0;width:34%;z-index:3;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .2s}
+.ripple.l{left:0;border-radius:0 100% 100% 0/0 50% 50% 0}
+.ripple.r{right:0;border-radius:100% 0 0 100%/50% 0 0 50%}
+.ripple.on{opacity:1;background:rgba(255,255,255,.14)}
+.ripple b{font-size:14px}
+.ctl{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:space-between;opacity:0;pointer-events:none;transition:opacity .22s;
+  background:linear-gradient(rgba(0,0,0,.6),transparent 28%,transparent 62%,rgba(0,0,0,.78))}
+.player.show .ctl{opacity:1;pointer-events:auto}
+.ctl .top{display:flex;align-items:center;gap:6px;padding:8px 10px}
+.ctl .top .t{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.ib{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;position:relative}
+.ib:active{background:rgba(255,255,255,.16)}
+.ib small{position:absolute;font-size:9px;font-weight:800;top:50%;left:50%;transform:translate(-50%,-38%)}
+.ctl .mid{display:flex;align-items:center;justify-content:center;gap:26px}
+.ctl .mid .ib{width:52px;height:52px}
+.ctl .mid .big{width:68px;height:68px;background:rgba(124,92,255,.92)}
+.ctl .mid .big svg{width:34px;height:34px}
+.ctl .bot{padding:0 12px 8px}
+.seekrow{display:flex;align-items:center;gap:10px}
+.time{font-size:12px;font-variant-numeric:tabular-nums;min-width:42px;text-align:center;color:#ddd}
+.seek{position:relative;flex:1;height:34px;display:flex;align-items:center;touch-action:none;cursor:pointer}
+.seek .trk{position:relative;width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.22);transition:height .12s}
+.seek.drag .trk,.seek:hover .trk{height:6px}
+.seek .buf,.seek .pro{position:absolute;left:0;top:0;bottom:0;border-radius:2px}
+.seek .buf{background:rgba(255,255,255,.35);width:0}
+.seek .pro{background:var(--accent);width:0}
+.seek .knob{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.5);left:0;transition:transform .12s}
+.seek.drag .knob{transform:scale(1.35)}
+.seek .bubble{position:absolute;bottom:26px;transform:translateX(-50%);padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.8);font-size:12px;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .12s;pointer-events:none}
+.seek.drag .bubble{opacity:1}
+.toolrow{display:flex;align-items:center;justify-content:space-between;margin-top:0}
+.toolrow .grp{display:flex;align-items:center;gap:2px}
+.speedbtn{height:34px;padding:0 10px;border-radius:17px;font-size:13px;font-weight:700}
+.speedbtn:active{background:rgba(255,255,255,.16)}
+.menu{position:absolute;right:12px;bottom:84px;z-index:6;background:rgba(20,20,31,.97);border:1px solid var(--line);border-radius:14px;padding:6px;display:flex;flex-direction:column;min-width:96px}
+.menu button{padding:9px 14px;border-radius:9px;text-align:left;font-weight:600;font-size:14px}
+.menu button.on{background:var(--accent);color:#fff}
+.overlay{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:18px;background:rgba(8,8,14,.92)}
+.overlay p{margin:0;max-width:320px;color:#e9e9f4;font-size:14px}
+.overlay .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.overlay .ic{color:var(--danger)}
+.overlay .ic svg{width:36px;height:36px}
+.nx{font-size:30px;font-weight:800;color:var(--accent2)}
 
-  /* ── Error ── */
-  #error {
-    display: none; flex-direction: column; align-items: center; justify-content: center;
-    min-height: 100vh; gap: 10px; padding: 24px; text-align: center;
-  }
-  #error .err-icon { font-size: 38px; }
-  #error strong { color: var(--text); font-size: 16px; }
-  #error p { color: var(--muted); font-size: 14px; max-width: 280px; }
-  .retry-btn {
-    margin-top: 12px;
-    padding: 10px 28px;
-    border-radius: var(--r-sm);
-    background: var(--accent);
-    color: #fff;
-    font-weight: 600;
-    font-size: 14px;
-    transition: opacity 0.2s;
-  }
-  .retry-btn:active { opacity: 0.7; }
+.now{padding:14px 16px 4px}
+.now h3{margin:0;font-size:17px;line-height:1.3;word-break:break-word}
+.now .sub{color:var(--muted);font-size:13px;margin-top:3px}
+.now .row{display:flex;gap:8px;margin-top:12px}
+.now .row .btn{flex:1}
+.parts{padding:14px 12px calc(28px + var(--safe-b))}
+.parts .head{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px}
+.parts .head h4{margin:0;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.switch{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;font-weight:600}
+.switch i{position:relative;width:36px;height:20px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);transition:background .2s}
+.switch i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch[aria-checked=true] i{background:var(--accent);border-color:var(--accent)}
+.switch[aria-checked=true] i::after{transform:translateX(16px)}
+.part{position:relative;display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:var(--surface);border:1px solid transparent;margin-bottom:8px;cursor:pointer;overflow:hidden}
+.part.active{border-color:var(--accent);background:#18162b}
+.part .no{width:34px;height:34px;border-radius:10px;background:var(--surface2);display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+.part.active .no{background:var(--accent)}
+.part .no svg{width:20px;height:20px;color:var(--ok)}
+.eq{display:flex;gap:2px;align-items:flex-end;height:16px}
+.eq i{width:3px;background:#fff;border-radius:1px;animation:eq 1s infinite ease-in-out}
+.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}
+@keyframes eq{0%,100%{height:4px}50%{height:16px}}
+.part .tx{flex:1;min-width:0}
+.part .tx b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.part .tx span{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+.part .dl{width:40px;height:40px;border-radius:12px;background:var(--surface2);display:grid;place-items:center;flex:none}
+.part .dl:active{background:var(--accent)}
+.part .prog{position:absolute;left:0;bottom:0;height:3px;background:var(--accent);opacity:.9}
 
-  /* ══════════ PREVIEW CARD (Compact, Standard UI) ══════════ */
-  #preview-overlay {
-    display: none;
-    position: fixed; inset: 0;
-    align-items: center; justify-content: center;
-    padding: 20px;
-    z-index: 500;
-    background: var(--bg);
-  }
+/* ---------- misc ---------- */
+#toast{position:fixed;left:0;right:0;bottom:calc(18px + var(--safe-b));z-index:100;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.toast{max-width:min(92vw,420px);padding:11px 16px;border-radius:12px;background:#24243a;border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:14px;animation:tin .2s}
+.toast.err{border-color:var(--danger);background:#2a1620}
+.toast.ok{border-color:var(--ok)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+#adshield{position:fixed;inset:0;z-index:90;background:rgba(5,5,10,.78);display:grid;place-items:center;color:#cfcfe6;font-weight:600;backdrop-filter:blur(3px)}
+#debug{position:fixed;left:0;right:0;bottom:0;max-height:38vh;overflow:auto;margin:0;padding:8px;z-index:120;background:rgba(0,0,0,.88);color:#8f8;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap}
 
-  .preview-card {
-    position: relative;
-    width: 100%;
-    max-width: 380px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px; /* Compact spacing like Reference 1 */
-  }
-
-  /* 1. Thumbnail */
-  .preview-thumb-wrap {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    overflow: hidden;
-  }
-  .preview-thumb-img {
-    width: 100%; height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-  .preview-thumb-img[hidden] { display: none; }
-  .preview-thumb-fallback {
-    position: absolute; inset: 0;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 40px;
-    color: var(--border);
-  }
-  .preview-play-ring {
-    position: absolute; inset: 0;
-    display: flex; align-items: center; justify-content: center;
-    pointer-events: none;
-  }
-  .preview-play-ring span {
-    width: 56px; height: 56px;
-    display: flex; align-items: center; justify-content: center;
-    border-radius: 50%;
-    background: #fff;
-    color: #000;
-    font-size: 20px;
-    padding-left: 3px;
-  }
-  .preview-dur-chip {
-    position: absolute; right: 10px; bottom: 10px;
-    background: rgba(0,0,0,0.8);
-    padding: 3px 8px;
-    border-radius: 6px;
-    font-size: 11px;
-    font-weight: 600;
-  }
-
-  /* 2. Video Details (Tight below thumbnail) */
-  .preview-title {
-    font-size: 17px;
-    font-weight: 700;
-    line-height: 1.3;
-    color: var(--text);
-    word-break: break-word;
-    padding: 0 4px;
-  }
-
-  .preview-badges {
-    display: flex; flex-wrap: wrap; gap: 8px;
-    padding: 0 4px;
-  }
-  .badge {
-    display: flex; align-items: center; gap: 4px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 4px 10px;
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--muted);
-  }
-  #parts-list { padding: 0 4px; }
-  #parts-list[hidden] { display: none; }
-  .part-chip { padding: 7px 10px; border-radius: 20px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); font-size: 11px; }
-  .part-chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
-
-  .badge.hd {
-    background: var(--accent-soft);
-    border-color: transparent;
-    color: var(--accent);
-    font-weight: 600;
-  }
-
-  /* 3. Watch Button (Solid Purple, Standard UI) */
-  .watch-btn {
-    width: 100%;
-    padding: 14px;
-    border-radius: var(--r-md);
-    background: var(--accent);
-    color: #fff;
-    font-size: 15px;
-    font-weight: 700;
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    transition: transform .15s ease, opacity .15s ease;
-  }
-  .watch-btn:active { transform: scale(0.98); }
-  .watch-btn:disabled { opacity: .7; }
-
-  .mini-spinner {
-    width: 15px; height: 15px;
-    border: 2px solid rgba(255,255,255,0.35);
-    border-top-color: #fff;
-    border-radius: 50%;
-    animation: spin .7s linear infinite;
-  }
-
-  /* ══════════ FULLSCREEN CUSTOM PLAYER (Standard UI, No Emojis) ══════════ */
-  #player-wrap {
-    display: none;
-    position: fixed; inset: 0;
-    background: #000;
-    z-index: 900;
-  }
-  .player-root {
-    position: relative;
-    width: 100%; height: 100%;
-    display: flex; align-items: center; justify-content: center;
-    overflow: hidden;
-  }
-  #vid {
-    width: 100%; height: 100%;
-    object-fit: contain;
-    background: #000;
-  }
-
-  .tap-layer { position: absolute; inset: 0; z-index: 1; }
-
-  .buffering-spinner {
-    position: absolute; z-index: 2;
-    width: 42px; height: 42px;
-    border: 3px solid rgba(255,255,255,0.2);
-    border-top-color: #fff;
-    border-radius: 50%;
-    animation: spin .8s linear infinite;
-    display: none;
-    pointer-events: none;
-  }
-
-  .controls-top, .controls-bottom, .center-controls {
-    position: absolute; z-index: 3;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .25s ease;
-  }
-  .player-root.show-controls .controls-top,
-  .player-root.show-controls .controls-bottom,
-  .player-root.show-controls .center-controls {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  /* Top Header */
-  .controls-top {
-    top: 0; left: 0; right: 0;
-    padding: calc(14px + var(--safe-t)) 14px 40px;
-    display: flex; align-items: center; gap: 12px;
-    background: linear-gradient(180deg, rgba(0,0,0,0.65), transparent);
-  }
-  .back-btn {
-    width: 34px; height: 34px;
-    display: flex; align-items: center; justify-content: center;
-    background: rgba(255,255,255,0.1);
-    border-radius: 50%;
-    font-size: 20px;
-    flex-shrink: 0;
-  }
-  .player-title-mini {
-    font-size: 14px; font-weight: 600;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-
-  /* Center Controls (Standard Bold UI) */
-  .center-controls {
-    left: 50%; top: 50%;
-    transform: translate(-50%, -50%);
-    display: flex; align-items: center; gap: 28px;
-  }
-  .ctrl-round {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    width: 46px; height: 46px;
-    border-radius: 50%;
-    background: rgba(255,255,255,0.1);
-    font-size: 20px;
-    line-height: 1;
-  }
-  .ctrl-round .ctrl-sub { font-size: 9px; margin-top: 2px; font-weight: 700; }
-  .ctrl-round.big {
-    width: 64px; height: 64px;
-    font-size: 26px;
-    background: rgba(255,255,255,0.18);
-  }
-
-  /* Bottom Controls (Standard UI, no emojis) */
-  .controls-bottom {
-    left: 0; right: 0; bottom: 0;
-    padding: 30px 16px calc(14px + var(--safe-b));
-    background: linear-gradient(0deg, rgba(0,0,0,0.75), transparent);
-  }
-
-  .seek-wrap { position: relative; height: 20px; display: flex; align-items: center; margin-bottom: 4px; }
-  .seek-track {
-    position: absolute; left: 0; right: 0;
-    height: 4px; border-radius: 3px;
-    background: rgba(255,255,255,0.22);
-    overflow: visible;
-  }
-  .seek-buffered, .seek-progress {
-    position: absolute; top: 0; left: 0; height: 100%;
-    border-radius: 3px;
-  }
-  .seek-buffered { background: rgba(255,255,255,0.35); width: 0%; }
-  .seek-progress { background: var(--accent); width: 0%; }
-  .seek-thumb {
-    position: absolute; top: 50%; left: 0%;
-    width: 13px; height: 13px;
-    background: #fff;
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-    box-shadow: 0 0 0 4px rgba(255,255,255,0.15);
-  }
-  .seek-input {
-    position: relative; z-index: 2;
-    width: 100%; height: 20px;
-    -webkit-appearance: none; appearance: none;
-    background: transparent;
-    margin: 0;
-  }
-  .seek-input::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 20px; height: 20px;
-    background: transparent;
-  }
-  .seek-input::-moz-range-thumb {
-    width: 20px; height: 20px;
-    background: transparent; border: none;
-  }
-
-  .bottom-row {
-    display: flex; align-items: center; gap: 10px;
-    margin-top: 6px;
-  }
-  .time-txt { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .time-txt.muted { color: rgba(255,255,255,0.5); }
-  .time-sep { color: rgba(255,255,255,0.4); font-size: 12px; }
-  .spacer { flex: 1; }
-  .icon-btn {
-    display: flex; align-items: center; justify-content: center;
-    min-width: 30px; height: 30px;
-    padding: 0 6px;
-    border-radius: 8px;
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--text);
-    position: relative;
-  }
-  .icon-btn:active { background: rgba(255,255,255,0.12); }
-
-  .speed-menu {
-    position: absolute;
-    right: 16px; bottom: calc(72px + var(--safe-b));
-    z-index: 4;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-    overflow: hidden;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-  }
-  .speed-menu button {
-    display: block;
-    width: 84px;
-    padding: 10px 14px;
-    font-size: 13px;
-    text-align: left;
-    color: var(--muted);
-    font-weight: 500;
-  }
-  .speed-menu button.active { color: var(--accent); font-weight: 700; }
-  .speed-menu button:active { background: rgba(255,255,255,0.06); }
-
-  /* Player Error Overlay */
-  #player-error-overlay {
-    display: none;
-    position: absolute; inset: 0;
-    z-index: 10;
-    background: rgba(0,0,0,0.75);
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    padding: 24px;
-    text-align: center;
-  }
-  #player-error-overlay .err-icon { font-size: 38px; }
-  #player-error-overlay strong { font-size: 16px; }
-  #player-error-overlay p { color: var(--muted); font-size: 14px; max-width: 280px; }
-
-  /* Keyboard Shortcuts Hint */
-  .kb-hint {
-    position: absolute;
-    bottom: 80px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(0,0,0,0.7);
-    padding: 6px 14px;
-    border-radius: 20px;
-    font-size: 11px;
-    color: rgba(255,255,255,0.6);
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.3s;
-    z-index: 3;
-  }
-  .kb-hint.show { opacity: 1; }
+@media (orientation:landscape) and (max-height:520px){
+  #playerScreen{overflow:hidden}
+  .player{position:fixed;inset:0;max-height:none;aspect-ratio:auto;height:100dvh}
+  .pad-top{display:none}
+  .now,.parts{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></symbol>
+<symbol id="i-replay" viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></symbol>
+<symbol id="i-fwd" viewBox="0 0 24 24"><path d="M12 5V1l5 5-5 5V7c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6h2c0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8z"/></symbol>
+<symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></symbol>
+<symbol id="i-fs" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></symbol>
+<symbol id="i-fsx" viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></symbol>
+<symbol id="i-pip" viewBox="0 0 24 24"><path d="M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 0-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z"/></symbol>
+<symbol id="i-dl" viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></symbol>
+</defs></svg>
 
-<div id="loading">
-  <div class="spinner"></div>
-  <p>Loading video...</p>
-</div>
+<main id="app">
+  <!-- loading -->
+  <section id="loading" class="screen" aria-live="polite">
+    <div class="skel"><div class="a"></div><div class="b"></div><div class="c"></div></div>
+  </section>
 
-<div id="error">
-  <div class="err-icon">⚠</div>
-  <strong id="err-title">Something went wrong</strong>
-  <p id="err-msg">Could not load the video.</p>
-  <button class="retry-btn" id="retry-btn">Try Again</button>
-</div>
+  <!-- fatal error -->
+  <section id="fatal" class="screen" hidden role="alert">
+    <div class="ic"><svg class="i"><use href="#i-alert"/></svg></div>
+    <h2 id="fatalTitle">Something went wrong</h2>
+    <p id="fatalMsg"></p>
+    <button class="btn" id="fatalRetry" style="margin-top:12px">Try again</button>
+  </section>
 
-<!-- Preview Card (Compact, No Emojis, Standard UI) -->
-<div id="preview-overlay">
-  <div class="preview-card">
-    
-    <!-- 1. Thumbnail -->
-    <div class="preview-thumb-wrap">
-      <img class="preview-thumb-img" id="thumb-img" alt="Video thumbnail" hidden />
-      <div class="preview-thumb-fallback" id="thumb-fallback">🎬</div>
-      <div class="preview-play-ring"><span>▶</span></div>
-      <div class="preview-dur-chip" id="preview-dur-chip" hidden></div>
-    </div>
-
-    <!-- 2. Video Details (Directly below) -->
-    <div class="preview-title" id="preview-title">—</div>
-    
-    <div class="preview-badges">
-      <div class="badge" id="p-size">12.42 MB</div>
-      <div class="badge" id="p-dur">01:03</div>
-      <div class="badge hd">HD</div>
-    </div>
-
-    <!-- 3. Watch Button (Solid Purple, Standard UI) -->
-    <button class="watch-btn" id="watch-btn">
-      <span id="watch-btn-label">Watch Now</span>
-    </button>
-    <div id="parts-list" class="preview-badges" hidden></div>
-
-  </div>
-</div>
-
-<!-- Fullscreen Custom Player (Standard UI, No Emojis) -->
-<div id="player-wrap">
-  <div class="player-root" id="player-root">
-    <video id="vid" playsinline preload="metadata" aria-label="Video player"></video>
-
-    <div class="buffering-spinner" id="buffering-spinner" role="status" aria-label="Buffering"></div>
-    <div class="tap-layer" id="tap-layer" role="button" aria-label="Toggle controls"></div>
-
-    <div class="kb-hint" id="kb-hint">Space: play/pause · ← →: seek</div>
-
-    <div class="controls-top" id="controls-top">
-      <button class="back-btn" id="back-btn" aria-label="Close player">←</button>
-      <div class="player-title-mini" id="player-title-mini">—</div>
-    </div>
-
-    <div class="center-controls" id="center-controls">
-      <button class="ctrl-round" id="skip-back-btn" aria-label="Rewind 10 seconds">
-        <span>↺</span><span class="ctrl-sub">10</span>
-      </button>
-      <button class="ctrl-round big" id="center-play-btn" aria-label="Play">▶</button>
-      <button class="ctrl-round" id="skip-fwd-btn" aria-label="Forward 10 seconds">
-        <span>↻</span><span class="ctrl-sub">10</span>
-      </button>
-    </div>
-
-    <div class="controls-bottom" id="controls-bottom">
-      <div class="seek-wrap">
-        <div class="seek-track" id="seek-track">
-          <div class="seek-buffered" id="seek-buffered"></div>
-          <div class="seek-progress" id="seek-progress"></div>
-          <div class="seek-thumb" id="seek-thumb"></div>
+  <!-- preview card -->
+  <section id="preview" class="screen" hidden>
+    <div class="card">
+      <div class="thumb">
+        <div class="fb" id="pvFallback"><svg class="i"><use href="#i-film"/></svg></div>
+        <img id="pvThumb" alt="" decoding="async" />
+        <div class="shade"></div>
+        <div class="play"><span><svg class="i"><use href="#i-play"/></svg></span></div>
+        <div class="chip" id="pvChip" hidden></div>
+      </div>
+      <div class="body">
+        <h1 class="title" id="pvTitle"></h1>
+        <div class="meta"><span id="pvParts"></span><span id="pvSize"></span><span id="pvDur"></span></div>
+        <div class="actions">
+          <button class="btn block" id="watchBtn"><svg class="i"><use href="#i-play"/></svg><span id="watchLabel">Watch Now</span></button>
+          <button class="link" id="startOver" hidden>Start over</button>
         </div>
-        <input type="range" id="seek-input" class="seek-input" min="0" max="1000" step="1" value="0" aria-label="Seek bar" />
-      </div>
-      <div class="bottom-row">
-        <span class="time-txt" id="time-current">0:00</span>
-        <span class="time-sep">/</span>
-        <span class="time-txt muted" id="time-duration">0:00</span>
-        <div class="spacer"></div>
-        <button class="icon-btn" id="speed-btn" aria-label="Playback speed">1x</button>
-        <button class="icon-btn" id="mute-btn" aria-label="Mute">🔊</button>
-        <button class="icon-btn" id="fullscreen-btn" aria-label="Fullscreen">⛶</button>
-        <button class="icon-btn" id="pip-btn" aria-label="Picture-in-Picture">⛶</button>
-        <button class="icon-btn" id="download-btn" aria-label="Download">⇩</button>
       </div>
     </div>
+  </section>
 
-    <div class="speed-menu" id="speed-menu" hidden>
-      <button data-speed="0.5">0.5x</button>
-      <button data-speed="0.75">0.75x</button>
-      <button data-speed="1" class="active">1x</button>
-      <button data-speed="1.25">1.25x</button>
-      <button data-speed="1.5">1.5x</button>
-      <button data-speed="2">2x</button>
+  <!-- player -->
+  <section id="playerScreen" class="screen" hidden>
+    <div class="pad-top"></div>
+    <div class="player show" id="player">
+      <video id="vid" playsinline webkit-playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture="false"></video>
+      <div class="tap" id="tap"></div>
+      <div class="ripple l" id="rpl"><b>−10 s</b></div>
+      <div class="ripple r" id="rpr"><b>+10 s</b></div>
+      <div class="spin" id="spin" hidden><i></i></div>
+      <div class="ctl" id="ctl">
+        <div class="top">
+          <button class="ib" id="btnBack" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+          <div class="t" id="ctlTitle"></div>
+        </div>
+        <div class="mid">
+          <button class="ib" id="btnRew" aria-label="Back 10 seconds"><svg class="i"><use href="#i-replay"/></svg><small>10</small></button>
+          <button class="ib big" id="btnPlay" aria-label="Play"><svg class="i"><use id="useMain" href="#i-play"/></svg></button>
+          <button class="ib" id="btnFwd" aria-label="Forward 10 seconds"><svg class="i"><use href="#i-fwd"/></svg><small>10</small></button>
+        </div>
+        <div class="bot">
+          <div class="seekrow">
+            <span class="time" id="tCur">0:00</span>
+            <div class="seek" id="seek" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="trk"><div class="buf" id="sBuf"></div><div class="pro" id="sPro"></div><div class="knob" id="sKnob"></div></div>
+              <div class="bubble" id="sBub">0:00</div>
+            </div>
+            <span class="time" id="tDur">0:00</span>
+          </div>
+          <div class="toolrow">
+            <div class="grp">
+              <button class="ib" id="btnMute" aria-label="Mute"><svg class="i"><use id="useMute" href="#i-vol"/></svg></button>
+              <button class="speedbtn" id="btnSpeed" aria-label="Playback speed">1x</button>
+            </div>
+            <div class="grp">
+              <button class="ib" id="btnPip" aria-label="Picture in picture" hidden><svg class="i"><use href="#i-pip"/></svg></button>
+              <button class="ib" id="btnFs" aria-label="Fullscreen"><svg class="i"><use id="useFs" href="#i-fs"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="menu" id="speedMenu" hidden></div>
+      <div class="overlay" id="errOverlay" hidden>
+        <div class="ic"><svg class="i"><use href="#i-alert"/></svg></div>
+        <p id="errMsg"></p>
+        <div class="row">
+          <button class="btn small" id="errRetry">Retry</button>
+          <button class="btn small ghost" id="errDownload">Download instead</button>
+        </div>
+      </div>
+      <div class="overlay" id="nextOverlay" hidden>
+        <p>Up next</p>
+        <b id="nxTitle" style="max-width:300px"></b>
+        <div class="nx" id="nxCount">5</div>
+        <div class="row">
+          <button class="btn small" id="nxPlay">Play now</button>
+          <button class="btn small ghost" id="nxCancel">Cancel</button>
+        </div>
+      </div>
     </div>
 
-    <!-- Player error overlay -->
-    <div id="player-error-overlay">
-      <div class="err-icon">⚠</div>
-      <strong>Playback Error</strong>
-      <p id="player-err-msg">Could not load this video. Check your connection and try again.</p>
-      <button class="retry-btn" id="player-retry-btn">Retry</button>
+    <div class="now">
+      <h3 id="nowTitle"></h3>
+      <div class="sub" id="nowSub"></div>
+      <div class="row">
+        <button class="btn" id="btnDownload"><svg class="i"><use href="#i-dl"/></svg><span>Download Now</span></button>
+        <button class="btn ghost" id="btnShare" hidden style="flex:0 0 auto;padding:0 16px"><svg class="i"><use href="#i-share"/></svg></button>
+      </div>
     </div>
-  </div>
-</div>
 
+    <div class="parts">
+      <div class="head">
+        <h4 id="partsHead">Parts</h4>
+        <button class="switch" id="autoNext" role="switch" aria-checked="true"><span>Auto-next</span><i></i></button>
+      </div>
+      <div id="partsList"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" aria-live="polite"></div>
+<div id="adshield" hidden>Loading ad…</div>
+<pre id="debug" hidden></pre>
 <script>
-document.addEventListener("DOMContentLoaded", function () {
-  /* ── FinityPost configuration ── */
-  const params = new URLSearchParams(window.location.search);
-  const STREAM_SERVER = (params.get("stream") || "https://finity-server.i.onjrnm.co.uk").replace(/\/+$/, "");
-  const ADSGRAM_BLOCK_ID_1 = "int-37243";
-  const ADSGRAM_BLOCK_ID_2 = "int-41737";
-  const ADSGRAM_BLOCK_ID_3 = "int-65596";
-  const ADSGRAM_BLOCK_ID_4 = "int-65595";
+document.addEventListener("DOMContentLoaded", () => {
+"use strict";
 
-  const tg = window.Telegram?.WebApp;
-  if (tg) { tg.expand(); tg.ready(); tg.disableVerticalSwipes?.(); }
+/* =====================================================================
+   CONFIG  (the only part you normally edit)
+   ===================================================================== */
+const qs = new URLSearchParams(location.search);
+const CONFIG = {
+  DEFAULT_API: "https://finity-server.i.onjrnm.co.uk", // used when this page is NOT served by the server itself
+  APP_LINK: "",                                         // e.g. "https://t.me/YourBot/app" -> enables the Share button
+  WATCH_ADS: ["int-37243", "int-41737"],                // Adsgram blocks shown after "Watch Now"
+  DOWNLOAD_ADS: ["int-65596"],                          // Adsgram blocks shown after a Download tap
+  AD_HARD_TIMEOUT_MS: 60000,                            // emergency exit if the ad SDK never answers
+  AUTO_NEXT_SECONDS: Number(qs.get("autonext")) || 5,
+  SAVE_EVERY_MS: 5000,
+  WATCHED_RATIO: 0.92,
+  REQUEST_TIMEOUT_MS: 15000,
+  SEEK_STEP: 10,
+};
+const DEBUG = qs.get("debug") === "1";
 
-  function getStartParam() {
-    const direct = params.get("startapp") || params.get("msg");
-    if (direct) return direct;
-    const fromUnsafe = tg?.initDataUnsafe?.start_param;
-    if (fromUnsafe) return fromUnsafe;
+function resolveApi() {
+  const fromQuery = qs.get("api");
+  const meta = (document.querySelector('meta[name="finity-api"]') || {}).content;
+  const base = fromQuery || meta || (location.pathname.indexOf("/mini_app") === 0 ? location.origin : CONFIG.DEFAULT_API);
+  return String(base).replace(/\/+$/, "");
+}
+const API = resolveApi();
+
+/* =====================================================================
+   Helpers
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function fmtSize(n) {
+  n = Number(n) || 0;
+  const u = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i === 0 ? n.toFixed(0) : n.toFixed(n >= 100 ? 0 : 1)) + " " + u[i];
+}
+function fmtClock(s) {
+  s = Math.max(0, Math.floor(Number(s) || 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return h ? h + ":" + String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0")
+           : m + ":" + String(sec).padStart(2, "0");
+}
+function fmtLong(s) {
+  s = Math.max(0, Math.floor(Number(s) || 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  if (h) return h + "h " + m + "m";
+  if (m) return m + " min";
+  return s + " s";
+}
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function svgIcon(id) {
+  const ns = "http://www.w3.org/2000/svg";
+  const s = document.createElementNS(ns, "svg"); s.setAttribute("class", "i");
+  const u = document.createElementNS(ns, "use"); u.setAttribute("href", "#" + id);
+  s.appendChild(u); return s;
+}
+function withTimeout(promise, ms) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error("timeout")), ms);
+    promise.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); });
+  });
+}
+
+const dbgLines = [];
+function log(...a) {
+  try { console.log("[finity]", ...a); } catch (e) {}
+  if (!DEBUG) return;
+  dbgLines.push(a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" "));
+  if (dbgLines.length > 80) dbgLines.shift();
+  const d = $("debug"); d.hidden = false; d.textContent = dbgLines.join("\n"); d.scrollTop = d.scrollHeight;
+}
+window.addEventListener("error", (e) => log("window.onerror:", e.message));
+window.addEventListener("unhandledrejection", (e) => log("unhandledrejection:", String((e.reason && e.reason.message) || e.reason)));
+
+/* =====================================================================
+   Telegram bridge
+   ===================================================================== */
+const tg = (window.Telegram && window.Telegram.WebApp) || null;
+const initData = () => (tg && tg.initData) || "";
+const haptic = (kind) => { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred(kind || "light"); } catch (e) {} };
+function openTelegramLink(url) {
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
+  else window.open(url, "_blank");
+}
+function setupTelegram() {
+  if (!tg) return;
+  try { tg.ready(); } catch (e) {}
+  try { tg.expand(); } catch (e) {}
+  try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {}
+  try { tg.setHeaderColor && tg.setHeaderColor("#0b0b12"); } catch (e) {}
+  try { tg.setBackgroundColor && tg.setBackgroundColor("#0b0b12"); } catch (e) {}
+  try { tg.setBottomBarColor && tg.setBottomBarColor("#0b0b12"); } catch (e) {}
+  try { tg.BackButton && tg.BackButton.onClick(() => { if (S.inPlayer) leavePlayer(); }); } catch (e) {}
+}
+
+function parseStart() {
+  let raw = qs.get("startapp") || qs.get("tgWebAppStartParam") || null;
+  if (!raw && tg && tg.initDataUnsafe) raw = tg.initDataUnsafe.start_param || null;
+  if (!raw) {
     try {
-      const parsed = new URLSearchParams(tg?.initData || "");
-      const sp = parsed.get("start_param");
-      if (sp) return sp;
+      const hp = new URLSearchParams(location.hash.replace(/^#/, ""));
+      raw = hp.get("tgWebAppStartParam") || hp.get("start_param");
     } catch (e) {}
+  }
+  let post = Number(qs.get("post")), part = Number(qs.get("part") || 0);
+  if (raw) {
+    const m = String(raw).match(/^(\d+)(?:_(\d+))?$/);
+    if (m) { post = Number(m[1]); part = Number(m[2] || 0); }
+  }
+  return { post: Number.isInteger(post) && post > 0 ? post : null, part: part > 0 ? part : 0 };
+}
+
+/* =====================================================================
+   Storage: Telegram CloudStorage (syncs across devices) with localStorage fallback
+   ===================================================================== */
+const Store = {
+  cloud() { return !!(tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9")); },
+  async get(key) {
+    if (this.cloud()) {
+      try {
+        return await withTimeout(new Promise((res, rej) => tg.CloudStorage.getItem(key, (e, v) => (e ? rej(e) : res(v)))), 3000);
+      } catch (e) { log("cloud get failed", String(e)); }
+    }
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  },
+  async set(key, value) {
+    if (this.cloud()) {
+      try {
+        await withTimeout(new Promise((res, rej) => tg.CloudStorage.setItem(key, value, (e, ok) => (e ? rej(e) : res(ok)))), 3000);
+        return;
+      } catch (e) { log("cloud set failed", String(e)); }
+    }
+    try { localStorage.setItem(key, value); } catch (e) {}
+  },
+};
+
+/* =====================================================================
+   State
+   ===================================================================== */
+const S = {
+  post: null, part: 1, startPart: 1, info: null,
+  resume: { p: 0, t: {}, w: [] },
+  tokens: new Map(),
+  inPlayer: false, started: false,
+  pendingSeek: 0, autoplay: true, recoveries: 0, ignoreErr: false,
+  scrub: false, scrubRatio: 0, controlsTimer: 0, tapTimer: 0, lastTap: { t: 0, x: 0 },
+  lastSave: 0, nextTimer: 0, downloading: false, wake: null,
+  autoNext: (() => { try { return localStorage.getItem("fp_autonext") !== "0"; } catch (e) { return true; } })(),
+  rate: (() => { try { return Number(localStorage.getItem("fp_rate")) || 1; } catch (e) { return 1; } })(),
+};
+const resumeKey = () => "fp_r_" + S.post;
+
+/* =====================================================================
+   UI helpers
+   ===================================================================== */
+function showScreen(name) {
+  for (const id of ["loading", "fatal", "preview", "playerScreen"]) $(id).hidden = id !== name;
+  S.inPlayer = name === "playerScreen";
+  try {
+    if (tg && tg.BackButton) { S.inPlayer ? tg.BackButton.show() : tg.BackButton.hide(); }
+  } catch (e) {}
+}
+function showFatal(title, msg, retry) {
+  $("fatalTitle").textContent = title;
+  $("fatalMsg").textContent = msg;
+  $("fatalRetry").hidden = !retry;
+  showScreen("fatal");
+}
+function toast(msg, kind) {
+  const t = el("div", "toast " + (kind || ""), msg);
+  $("toast").appendChild(t);
+  setTimeout(() => t.remove(), 3800);
+}
+
+/* =====================================================================
+   API
+   ===================================================================== */
+class ApiError extends Error {
+  constructor(kind, status, message) { super(message); this.kind = kind; this.status = status; }
+}
+async function api(path, opts) {
+  const o = Object.assign({ method: "GET", auth: false, retries: 0, timeout: CONFIG.REQUEST_TIMEOUT_MS }, opts || {});
+  for (let attempt = 0; ; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), o.timeout);
     try {
-      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-      return hashParams.get("tgWebAppStartParam") || hashParams.get("start_param");
-    } catch (e) { return null; }
-  }
-
-  const startParam = getStartParam();
-  const startParts = (startParam || "").split("_");
-  const postNo = Number(startParts[0]);
-  let currentPart = Number(startParts[1] || 1);
-  const initData = () => tg?.initData || "";
-
-  let AdController1 = null;
-  let AdController2 = null;
-  let AdController3 = null;
-  let AdController4 = null;
-  try {
-    AdController1 = window.Adsgram?.init({ blockId: ADSGRAM_BLOCK_ID_1 }) || null;
-  } catch (e) { console.warn("Adsgram init failed (block 1)", e); }
-  try {
-    AdController2 = window.Adsgram?.init({ blockId: ADSGRAM_BLOCK_ID_2 }) || null;
-  } catch (e) { console.warn("Adsgram init failed (block 2)", e); }
-  try {
-    AdController3 = window.Adsgram?.init({ blockId: ADSGRAM_BLOCK_ID_3 }) || null;
-  } catch (e) { console.warn("Adsgram init failed (block 3)", e); }
-  try {
-    AdController4 = window.Adsgram?.init({ blockId: ADSGRAM_BLOCK_ID_4 }) || null;
-  } catch (e) { console.warn("Adsgram init failed (block 4)", e); }
-
-  function fmtSize(b) {
-    if (b == null || isNaN(b)) return "—";
-    const u = ["B","KB","MB","GB","TB"];
-    let i = 0;
-    while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
-    return `${b.toFixed(1)} ${u[i]}`;
-  }
-  function fmtDur(s) {
-    if (s == null || isNaN(s) || s < 0) return null;
-    s = Math.floor(s);
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    return h ? `${h}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}` : `${m}:${String(sec).padStart(2,"0")}`;
-  }
-
-  function showError(title, msg) {
-    document.getElementById("loading").style.display = "none";
-    document.getElementById("preview-overlay").style.display = "none";
-    document.getElementById("player-wrap").style.display = "none";
-    const el = document.getElementById("error");
-    el.style.display = "flex";
-    document.getElementById("err-title").textContent = title;
-    document.getElementById("err-msg").textContent   = msg;
-  }
-
-  const els = {
-    thumbImg: document.getElementById("thumb-img"),
-    thumbFallback: document.getElementById("thumb-fallback"),
-    durChip: document.getElementById("preview-dur-chip"),
-    title: document.getElementById("preview-title"),
-    size: document.getElementById("p-size"),
-    dur: document.getElementById("p-dur"),
-    watchBtn: document.getElementById("watch-btn"),
-    watchBtnLabel: document.getElementById("watch-btn-label"),
-    previewOverlay: document.getElementById("preview-overlay"),
-    playerWrap: document.getElementById("player-wrap"),
-    playerRoot: document.getElementById("player-root"),
-    vid: document.getElementById("vid"),
-    tapLayer: document.getElementById("tap-layer"),
-    backBtn: document.getElementById("back-btn"),
-    playerTitleMini: document.getElementById("player-title-mini"),
-    centerPlayBtn: document.getElementById("center-play-btn"),
-    skipBackBtn: document.getElementById("skip-back-btn"),
-    skipFwdBtn: document.getElementById("skip-fwd-btn"),
-    seekInput: document.getElementById("seek-input"),
-    seekBuffered: document.getElementById("seek-buffered"),
-    seekProgress: document.getElementById("seek-progress"),
-    seekThumb: document.getElementById("seek-thumb"),
-    timeCurrent: document.getElementById("time-current"),
-    timeDuration: document.getElementById("time-duration"),
-    speedBtn: document.getElementById("speed-btn"),
-    speedMenu: document.getElementById("speed-menu"),
-    muteBtn: document.getElementById("mute-btn"),
-    fullscreenBtn: document.getElementById("fullscreen-btn"),
-    pipBtn: document.getElementById("pip-btn"),
-    downloadBtn: document.getElementById("download-btn"),
-    bufferingSpinner: document.getElementById("buffering-spinner"),
-    playerErrorOverlay: document.getElementById("player-error-overlay"),
-    playerErrMsg: document.getElementById("player-err-msg"),
-    playerRetryBtn: document.getElementById("player-retry-btn"),
-    retryBtn: document.getElementById("retry-btn"),
-    kbHint: document.getElementById("kb-hint"),
-  };
-
-  let videoInfo = null;
-  let isScrubbing = false;
-  let kbHintTimeout = null;
-
-  tg?.BackButton?.onClick(() => els.backBtn.click());
-  tg?.BackButton?.hide();
-
-  if (!postNo || !startParam) {
-    showError("No Video Selected", "Open a shared video link from the bot to start watching.");
-  } else {
-    loadInfo();
-  }
-
-  async function loadInfo() {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
-      const res = await fetch(`${STREAM_SERVER}/api/posts/${postNo}`, { signal: controller.signal });
-      clearTimeout(timeoutId);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      videoInfo = await res.json();
-      if (!videoInfo.parts?.length) throw new Error("No parts found");
-      if (!videoInfo.parts.some(p => Number(p.part_no) === currentPart)) currentPart = Number(videoInfo.parts[0].part_no);
+      const headers = {};
+      if (o.auth) headers["X-Telegram-Init-Data"] = initData();
+      const res = await fetch(API + path, { method: o.method, headers, signal: ctrl.signal, cache: o.method === "GET" ? "default" : "no-store" });
+      clearTimeout(timer);
+      log(o.method, path, "->", res.status);
+      if (res.ok) return await res.json();
+      let text = ""; try { text = await res.text(); } catch (e) {}
+      const err = new ApiError("http", res.status, text || res.statusText);
+      if (res.status >= 500 && attempt < o.retries) { await sleep(500 * Math.pow(2, attempt)); continue; }
+      throw err;
     } catch (e) {
-      console.error("Failed to load post info", e);
-      showError("Post Not Found", e.name === "AbortError" ? "The server took too long to respond." : "This post is unavailable or the link is invalid.");
+      clearTimeout(timer);
+      if (e instanceof ApiError) throw e;
+      const kind = e && e.name === "AbortError" ? "timeout" : "network";
+      log(o.method, path, "failed:", kind, String(e));
+      if (attempt < o.retries) { await sleep(500 * Math.pow(2, attempt)); continue; }
+      throw new ApiError(kind, 0, String(e && e.message));
+    }
+  }
+}
+function errorText(e) {
+  if (!(e instanceof ApiError)) return "Something went wrong. Please try again.";
+  if (e.kind === "timeout") return "The server took too long to answer. Please try again.";
+  if (e.kind === "network") return "Could not reach the server. Check your internet connection.";
+  switch (e.status) {
+    case 401: return initData() ? "Your Telegram session expired. Close and reopen the app." : "Please open this app from Telegram.";
+    case 404: return "This video was not found. It may have been removed.";
+    case 429: return /download/i.test(e.message) ? "Download limit reached. Try again a little later." : "Too many requests. Wait a moment and try again.";
+    default: return e.status >= 500 ? "The server had a problem. Please try again shortly." : "Request failed (" + e.status + ").";
+  }
+}
+
+/* =====================================================================
+   Ads (Adsgram)
+   ===================================================================== */
+const Ads = {
+  controllers: {},
+  busy: false,
+  get(blockId) {
+    if (!(blockId in this.controllers)) {
+      let c = null;
+      try { c = window.Adsgram ? window.Adsgram.init({ blockId }) : null; } catch (e) { log("adsgram init failed", String(e)); }
+      this.controllers[blockId] = c;
+    }
+    return this.controllers[blockId];
+  },
+  runOne(blockId) {
+    const c = this.get(blockId);
+    if (!c) return Promise.resolve("skipped");
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (r) => { if (!done) { done = true; clearTimeout(t); resolve(r); } };
+      const t = setTimeout(() => finish("timeout"), CONFIG.AD_HARD_TIMEOUT_MS);
+      try { c.show().then(() => finish("done"), () => finish("failed")); } catch (e) { finish("failed"); }
+    });
+  },
+  async run(blocks) {
+    if (this.busy) return;
+    this.busy = true; $("adshield").hidden = false;
+    try { for (const b of blocks) log("ad", b, await this.runOne(b)); }
+    finally { this.busy = false; $("adshield").hidden = true; }
+  },
+};
+
+/* =====================================================================
+   Resume data
+   ===================================================================== */
+async function loadResume() {
+  try {
+    const raw = await Store.get(resumeKey());
+    if (raw) {
+      const d = JSON.parse(raw);
+      S.resume = { p: Number(d.p) || 0, t: d.t || {}, w: Array.isArray(d.w) ? d.w : [] };
+    }
+  } catch (e) { log("resume parse failed", String(e)); }
+}
+function persistResume() {
+  S.resume.u = Math.floor(Date.now() / 1000);
+  Store.set(resumeKey(), JSON.stringify(S.resume));
+}
+const partByNo = (n) => S.info && S.info.parts.find((p) => p.part_no === n);
+function savedPos(n) {
+  const p = partByNo(n), pos = Number(S.resume.t[n]) || 0;
+  return pos > 5 && (!p || !p.duration || pos < p.duration - 8) ? pos : 0;
+}
+
+/* =====================================================================
+   Preview screen
+   ===================================================================== */
+function renderPreview() {
+  const info = S.info;
+  $("pvTitle").textContent = info.title || "Post " + info.post_no;
+  $("pvParts").textContent = info.parts_count + (info.parts_count === 1 ? " part" : " parts");
+  $("pvSize").textContent = fmtSize(info.size);
+  $("pvDur").textContent = fmtLong(info.duration);
+  const chip = $("pvChip");
+  if (info.parts_count > 1) { chip.hidden = false; chip.textContent = "Part " + S.startPart + " of " + info.parts_count; } else chip.hidden = true;
+
+  const pos = savedPos(S.startPart);
+  let label = "Watch Now";
+  if (pos) label = "Continue · " + (info.parts_count > 1 ? "Part " + S.startPart + " · " : "") + fmtClock(pos);
+  else if (info.parts_count > 1 && S.startPart > 1) label = "Watch Part " + S.startPart;
+  $("watchLabel").textContent = label;
+  $("startOver").hidden = !pos;
+
+  const img = $("pvThumb"), fb = $("pvFallback");
+  if (info.has_thumb && !img.getAttribute("src")) {
+    img.onload = () => { img.classList.add("loaded"); fb.hidden = true; };
+    img.onerror = () => { fb.hidden = false; };
+    img.src = API + "/thumb/" + info.post_no;
+  }
+  showScreen("preview");
+}
+
+/* =====================================================================
+   Player
+   ===================================================================== */
+const V = $("vid"), PL = $("player");
+const ICON = (id) => "#" + id;
+
+function setBuffering(on) { $("spin").hidden = !on; }
+function setPlayIcon() {
+  const playing = !V.paused && !V.ended;
+  $("useMain").setAttribute("href", ICON(V.ended ? "i-replay" : playing ? "i-pause" : "i-play"));
+  $("btnPlay").setAttribute("aria-label", playing ? "Pause" : "Play");
+}
+function showControls(autoHide) {
+  PL.classList.add("show");
+  clearTimeout(S.controlsTimer);
+  if (autoHide !== false && !V.paused && !S.scrub && $("speedMenu").hidden) {
+    S.controlsTimer = setTimeout(() => { PL.classList.remove("show"); }, 3000);
+  }
+}
+function toggleControls() {
+  if (PL.classList.contains("show") && !V.paused) { PL.classList.remove("show"); clearTimeout(S.controlsTimer); }
+  else showControls();
+}
+
+function streamUrl(part, token) { return API + "/stream/" + S.post + "/" + part + "?token=" + encodeURIComponent(token); }
+async function getToken(part, force) {
+  const hit = S.tokens.get(part);
+  if (!force && hit && hit.exp - Date.now() > 90000) return hit;
+  const d = await api("/api/stream-token/" + S.post + "/" + part, { method: "POST", auth: true, retries: 1, timeout: 12000 });
+  const rec = { token: d.token, exp: d.expires_at ? d.expires_at * 1000 : Date.now() + 9 * 60000 };
+  S.tokens.set(part, rec);
+  return rec;
+}
+function setSource(url) { S.ignoreErr = false; V.src = url; V.load(); }
+
+function safePlay() {
+  try {
+    const p = V.play();
+    if (p && p.catch) p.catch((err) => { log("play() rejected", err && err.name); setPlayIcon(); showControls(false); });
+  } catch (e) {}
+}
+
+async function playPart(n, opts) {
+  const o = Object.assign({ autoplay: true, startAt: null, force: false }, opts || {});
+  const part = partByNo(n);
+  if (!part) return;
+  cancelNext(); $("errOverlay").hidden = true;
+  S.part = n; S.recoveries = 0; S.autoplay = o.autoplay; S.started = false;
+  S.pendingSeek = o.startAt != null ? o.startAt : savedPos(n);
+  S.resume.p = n;
+  renderNow(); renderParts(); setBuffering(true); updateMediaSession(); updateTimes();
+  try {
+    const rec = await getToken(n, o.force);
+    if (S.part !== n) return;
+    setSource(streamUrl(n, rec.token));
+    if (o.autoplay) safePlay();
+  } catch (e) {
+    setBuffering(false);
+    showPlayerError(errorText(e), false);
+  }
+}
+
+function showPlayerError(msg, canDownload) {
+  $("errMsg").textContent = msg;
+  $("errDownload").hidden = !canDownload;
+  $("errOverlay").hidden = false;
+  showControls(false);
+}
+
+async function probe(url) {
+  try {
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
+    const r = await fetch(url, { headers: { Range: "bytes=0-0" }, signal: ctrl.signal, cache: "no-store" });
+    clearTimeout(t); try { r.body && r.body.cancel && r.body.cancel(); } catch (e) {}
+    return r.status;
+  } catch (e) { return 0; }
+}
+
+async function onVideoError() {
+  if (S.ignoreErr || !V.getAttribute("src")) return;
+  setBuffering(false);
+  const here = V.currentTime || S.pendingSeek || 0;
+  const wasPlaying = S.autoplay || !V.paused;
+  const part = S.part;
+  const status = await probe(V.currentSrc || V.getAttribute("src"));
+  log("video error", V.error && V.error.code, "probe", status);
+  if (part !== S.part) return;
+  if ((status === 401 || status === 403 || status === 0) && S.recoveries < 2) {
+    S.recoveries++;
+    try {                                   // token expired (or network blip): get a fresh one and carry on from the same second
+      const rec = await getToken(part, true);
+      S.pendingSeek = here; S.autoplay = wasPlaying; setBuffering(true);
+      setSource(streamUrl(part, rec.token));
+      if (wasPlaying) safePlay();
+      return;
+    } catch (e) { showPlayerError(errorText(e), false); return; }
+  }
+  if (status === 404) return showPlayerError("This file was not found on the server.", false);
+  if (status >= 500) return showPlayerError("The server had a problem. Try again in a moment.", true);
+  if (status === 200 || status === 206) return showPlayerError("This device can't play this video format. You can download it and open it in a player app.", true);
+  showPlayerError("Playback failed. Check your connection and retry.", true);
+}
+
+/* ---- progress, watched marks ---- */
+function saveProgress(force) {
+  if (!S.info || !V.duration || !isFinite(V.duration)) return;
+  const now = Date.now();
+  if (!force && now - S.lastSave < CONFIG.SAVE_EVERY_MS) return;
+  S.lastSave = now;
+  const n = S.part, cur = V.currentTime;
+  S.resume.t[n] = Math.floor(cur); S.resume.p = n;
+  if (cur / V.duration >= CONFIG.WATCHED_RATIO && S.resume.w.indexOf(n) < 0) { S.resume.w.push(n); renderParts(); }
+  persistResume();
+}
+
+/* ---- time / seek bar ---- */
+function updateTimes() {
+  const dur = isFinite(V.duration) && V.duration > 0 ? V.duration : (partByNo(S.part) || {}).duration || 0;
+  const cur = S.scrub ? S.scrubRatio * dur : V.currentTime || 0;
+  $("tCur").textContent = fmtClock(cur);
+  $("tDur").textContent = fmtClock(dur);
+  const r = dur ? clamp(cur / dur, 0, 1) : 0;
+  $("sPro").style.width = r * 100 + "%";
+  $("sKnob").style.left = r * 100 + "%";
+  $("seek").setAttribute("aria-valuenow", String(Math.round(r * 100)));
+  try {
+    if (V.buffered.length && dur) {
+      let end = 0;
+      for (let i = 0; i < V.buffered.length; i++) if (V.buffered.start(i) <= V.currentTime + 1) end = V.buffered.end(i);
+      $("sBuf").style.width = clamp(end / dur, 0, 1) * 100 + "%";
+    }
+  } catch (e) {}
+}
+function seekBy(sec, feedback) {
+  if (!isFinite(V.duration)) return;
+  V.currentTime = clamp(V.currentTime + sec, 0, V.duration);
+  if (feedback) {
+    const r = $(sec < 0 ? "rpl" : "rpr");
+    r.classList.add("on"); setTimeout(() => r.classList.remove("on"), 450);
+    haptic("light");
+  }
+  updateTimes();
+}
+function ratioFromEvent(e) {
+  const rect = $("seek").getBoundingClientRect();
+  return clamp((e.clientX - rect.left) / (rect.width || 1), 0, 1);
+}
+function wireSeek() {
+  const seek = $("seek");
+  const move = (e) => {
+    S.scrubRatio = ratioFromEvent(e);
+    const dur = V.duration || 0;
+    $("sBub").style.left = S.scrubRatio * 100 + "%";
+    $("sBub").textContent = fmtClock(S.scrubRatio * dur);
+    updateTimes();
+  };
+  seek.addEventListener("pointerdown", (e) => {
+    if (!isFinite(V.duration)) return;
+    S.scrub = true; seek.classList.add("drag");
+    try { seek.setPointerCapture(e.pointerId); } catch (err) {}
+    move(e); showControls(false);
+  });
+  seek.addEventListener("pointermove", (e) => { if (S.scrub) move(e); });
+  const end = (e) => {
+    if (!S.scrub) return;
+    S.scrub = false; seek.classList.remove("drag");
+    if (isFinite(V.duration)) V.currentTime = S.scrubRatio * V.duration;
+    updateTimes(); showControls();
+  };
+  seek.addEventListener("pointerup", end);
+  seek.addEventListener("pointercancel", end);
+  seek.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") { seekBy(-5, false); e.preventDefault(); }
+    if (e.key === "ArrowRight") { seekBy(5, false); e.preventDefault(); }
+  });
+}
+
+/* ---- speed / mute / fullscreen / pip ---- */
+function buildSpeedMenu() {
+  const m = $("speedMenu"); m.textContent = "";
+  for (const r of [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]) {
+    const b = el("button", r === S.rate ? "on" : "", r + "x");
+    b.addEventListener("click", () => { setRate(r); m.hidden = true; showControls(); });
+    m.appendChild(b);
+  }
+}
+function setRate(r) {
+  S.rate = r; V.playbackRate = r; $("btnSpeed").textContent = r + "x";
+  try { localStorage.setItem("fp_rate", String(r)); } catch (e) {}
+  buildSpeedMenu();
+}
+function updateMute() { $("useMute").setAttribute("href", ICON(V.muted || V.volume === 0 ? "i-mute" : "i-vol")); }
+function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+async function toggleFs() {
+  try {
+    if (fsElement()) {
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {}
+    } else if (PL.requestFullscreen) {
+      await PL.requestFullscreen({ navigationUI: "hide" });
+      try { screen.orientation && screen.orientation.lock && (await screen.orientation.lock("landscape")); } catch (e) {}
+    } else if (PL.webkitRequestFullscreen) PL.webkitRequestFullscreen();
+    else if (V.webkitEnterFullscreen) V.webkitEnterFullscreen();
+  } catch (e) {
+    log("fullscreen failed", String(e));
+    try { V.webkitEnterFullscreen && V.webkitEnterFullscreen(); } catch (err) {}
+  }
+}
+function updateFsIcon() { $("useFs").setAttribute("href", ICON(fsElement() ? "i-fsx" : "i-fs")); }
+async function togglePip() {
+  try {
+    if (document.pictureInPictureElement) await document.exitPictureInPicture();
+    else await V.requestPictureInPicture();
+  } catch (e) { toast("Picture-in-picture is not available", "err"); }
+}
+
+/* ---- wake lock + media session ---- */
+async function acquireWake() {
+  try {
+    if (!navigator.wakeLock || S.wake) return;
+    S.wake = await navigator.wakeLock.request("screen");
+    S.wake.addEventListener("release", () => { S.wake = null; });
+  } catch (e) {}
+}
+function releaseWake() { try { S.wake && S.wake.release(); } catch (e) {} S.wake = null; }
+function updateMediaSession() {
+  if (!("mediaSession" in navigator) || !S.info) return;
+  try {
+    const p = partByNo(S.part);
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: (p && p.title) || "Part " + S.part,
+      artist: "Finity Post",
+      album: S.info.title,
+      artwork: S.info.has_thumb ? [{ src: API + "/thumb/" + S.post, sizes: "512x512", type: "image/jpeg" }] : [],
+    });
+    const ms = navigator.mediaSession;
+    ms.setActionHandler("play", () => safePlay());
+    ms.setActionHandler("pause", () => V.pause());
+    ms.setActionHandler("seekbackward", () => seekBy(-CONFIG.SEEK_STEP, false));
+    ms.setActionHandler("seekforward", () => seekBy(CONFIG.SEEK_STEP, false));
+    ms.setActionHandler("previoustrack", S.part > 1 ? () => playPart(S.part - 1) : null);
+    ms.setActionHandler("nexttrack", S.part < S.info.parts_count ? () => playPart(S.part + 1) : null);
+  } catch (e) {}
+}
+
+/* ---- auto-next ---- */
+function cancelNext() { clearInterval(S.nextTimer); S.nextTimer = 0; $("nextOverlay").hidden = true; }
+function startNextCountdown(next) {
+  let left = CONFIG.AUTO_NEXT_SECONDS;
+  $("nxTitle").textContent = next.title || "Part " + next.part_no;
+  $("nxCount").textContent = String(left);
+  $("nextOverlay").hidden = false; showControls(false);
+  S.nextTimer = setInterval(() => {
+    left -= 1; $("nxCount").textContent = String(Math.max(left, 0));
+    if (left <= 0) { cancelNext(); playPart(next.part_no, { startAt: 0 }); }
+  }, 1000);
+  $("nxPlay").onclick = () => { cancelNext(); playPart(next.part_no, { startAt: 0 }); };
+  $("nxCancel").onclick = () => cancelNext();
+}
+
+/* ---- entering / leaving ---- */
+async function openPlayer(part) {
+  showScreen("playerScreen");
+  $("playerScreen").scrollTop = 0;
+  buildSpeedMenu(); setRate(S.rate);
+  renderNow(); renderParts();
+  await playPart(part, { autoplay: true });
+}
+function leavePlayer() {
+  saveProgress(true);
+  try { V.pause(); } catch (e) {}
+  S.ignoreErr = true; V.removeAttribute("src"); try { V.load(); } catch (e) {}
+  releaseWake(); cancelNext(); $("errOverlay").hidden = true; $("speedMenu").hidden = true;
+  if (fsElement()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
+  S.startPart = S.part;
+  renderPreview();
+}
+
+/* ---- now playing + parts list ---- */
+function renderNow() {
+  const info = S.info, p = partByNo(S.part);
+  const name = (p && p.title) || "Part " + S.part;
+  $("ctlTitle").textContent = info.title;
+  $("nowTitle").textContent = info.title;
+  $("nowSub").textContent = (info.parts_count > 1 ? "Part " + S.part + " of " + info.parts_count + " · " : "") + (p ? fmtSize(p.size) + " · " + fmtLong(p.duration) : "") + (info.parts_count > 1 ? " · " + name : "");
+  $("partsHead").textContent = "Parts (" + info.parts_count + ")";
+  $("btnShare").hidden = !CONFIG.APP_LINK;
+}
+function renderParts() {
+  const list = $("partsList"); list.textContent = "";
+  for (const p of S.info.parts) {
+    const active = p.part_no === S.part;
+    const done = S.resume.w.indexOf(p.part_no) >= 0;
+    const row = el("div", "part" + (active ? " active" : ""));
+    row.setAttribute("role", "button"); row.tabIndex = 0; row.dataset.part = String(p.part_no);
+
+    const no = el("div", "no");
+    if (active && !V.paused) { const eq = el("div", "eq"); eq.append(el("i"), el("i"), el("i")); no.appendChild(eq); }
+    else if (done) no.appendChild(svgIcon("i-check"));
+    else no.textContent = String(p.part_no);
+
+    const tx = el("div", "tx");
+    tx.append(el("b", "", p.title || "Part " + p.part_no), el("span", "", fmtSize(p.size) + " · " + fmtLong(p.duration)));
+
+    const dl = el("button", "dl"); dl.setAttribute("aria-label", "Download part " + p.part_no); dl.dataset.dl = String(p.part_no);
+    dl.appendChild(svgIcon("i-dl"));
+
+    row.append(no, tx, dl);
+    const pos = Number(S.resume.t[p.part_no]) || 0;
+    if (pos && p.duration) { const bar = el("div", "prog"); bar.style.width = clamp((done ? 1 : pos / p.duration), 0, 1) * 100 + "%"; row.appendChild(bar); }
+    list.appendChild(row);
+  }
+  $("autoNext").setAttribute("aria-checked", String(S.autoNext));
+}
+
+/* ---- downloads ---- */
+function setDownloadBusy(on) {
+  S.downloading = on;
+  $("btnDownload").disabled = on;
+  $("btnDownload").querySelector("span").textContent = on ? "Preparing…" : "Download Now";
+}
+async function startDownload(partNo) {
+  if (S.downloading) return;
+  setDownloadBusy(true);
+  try {
+    await Ads.run(CONFIG.DOWNLOAD_ADS);
+    const d = await api("/api/download-token/" + S.post + "/" + partNo, { method: "POST", auth: true, retries: 1, timeout: 15000 });
+    const code = d.code || "";
+    const payload = "d_" + code;
+    if (!code || payload.length > 64 || !d.bot) throw new Error("outdated-server");
+    haptic("medium");
+    toast("Opening the bot — your file will arrive there.", "ok");
+    openTelegramLink("https://t.me/" + d.bot + "?start=" + encodeURIComponent(payload));
+  } catch (e) {
+    log("download failed", String(e));
+    toast(e instanceof ApiError ? errorText(e) : e && e.message === "outdated-server" ? "Server needs an update before downloads can work." : "Could not start the download.", "err");
+  } finally { setDownloadBusy(false); }
+}
+
+/* =====================================================================
+   Wiring
+   ===================================================================== */
+function wire() {
+  $("fatalRetry").addEventListener("click", boot);
+  $("watchBtn").addEventListener("click", async () => {
+    haptic("medium");
+    $("watchBtn").disabled = true;
+    try { await Ads.run(CONFIG.WATCH_ADS); } finally { $("watchBtn").disabled = false; }
+    await openPlayer(S.startPart);
+  });
+  $("startOver").addEventListener("click", () => {
+    delete S.resume.t[S.startPart]; persistResume(); renderPreview();
+  });
+
+  /* player controls */
+  $("btnBack").addEventListener("click", leavePlayer);
+  $("btnPlay").addEventListener("click", () => {
+    if (V.ended) { V.currentTime = 0; }
+    V.paused || V.ended ? safePlay() : V.pause();
+    showControls();
+  });
+  $("btnRew").addEventListener("click", () => { seekBy(-CONFIG.SEEK_STEP, false); showControls(); });
+  $("btnFwd").addEventListener("click", () => { seekBy(CONFIG.SEEK_STEP, false); showControls(); });
+  $("btnMute").addEventListener("click", () => { V.muted = !V.muted; updateMute(); showControls(); });
+  $("btnSpeed").addEventListener("click", () => { const m = $("speedMenu"); m.hidden = !m.hidden; showControls(!m.hidden ? false : true); });
+  $("btnFs").addEventListener("click", toggleFs);
+  $("btnPip").addEventListener("click", togglePip);
+  if (document.pictureInPictureEnabled) $("btnPip").hidden = false;
+  document.addEventListener("fullscreenchange", updateFsIcon);
+  document.addEventListener("webkitfullscreenchange", updateFsIcon);
+
+  $("tap").addEventListener("click", (e) => {
+    $("speedMenu").hidden = true;
+    const now = Date.now(), rect = $("tap").getBoundingClientRect();
+    const x = (e.clientX - rect.left) / (rect.width || 1);
+    if (now - S.lastTap.t < 280 && (x < 0.35 || x > 0.65) && Math.abs(x - S.lastTap.x) < 0.3) {
+      clearTimeout(S.tapTimer); S.lastTap.t = 0;
+      seekBy(x < 0.5 ? -CONFIG.SEEK_STEP : CONFIG.SEEK_STEP, true);
       return;
     }
-    populatePreview(videoInfo);
-    document.getElementById("loading").style.display = "none";
-    els.previewOverlay.style.display = "flex";
-  }
+    S.lastTap = { t: now, x };
+    clearTimeout(S.tapTimer);
+    S.tapTimer = setTimeout(toggleControls, 260);
+  });
+  wireSeek();
 
-  function selectedPart() { return videoInfo?.parts?.find(p => Number(p.part_no) === currentPart) || videoInfo?.parts?.[0]; }
-
-  function populatePreview(info) {
-    const part = selectedPart();
-    els.title.textContent = info.title || part?.title || `Post ${postNo}`;
-    els.playerTitleMini.textContent = info.title || `Post ${postNo}`;
-    els.size.textContent = fmtSize(part?.size ?? info.size);
-    const dur = fmtDur(part?.duration ?? info.duration);
-    if (dur) { els.dur.textContent = dur; els.durChip.textContent = dur; els.durChip.hidden = false; }
-    const thumbUrl = `${STREAM_SERVER}/thumb/${postNo}`;
-    els.thumbImg.onload = () => { els.thumbImg.hidden = false; els.thumbFallback.style.display = "none"; };
-    els.thumbImg.onerror = () => { els.thumbImg.hidden = true; els.thumbFallback.style.display = "flex"; };
-    els.thumbImg.src = thumbUrl;
-    const list = document.getElementById("parts-list");
-    if (info.parts.length > 1) {
-      list.hidden = false;
-      list.innerHTML = info.parts.map(p => `<button class="part-chip ${Number(p.part_no) === currentPart ? "active" : ""}" data-part="${p.part_no}">Part ${p.part_no}</button>`).join("");
-      list.querySelectorAll("[data-part]").forEach(btn => btn.addEventListener("click", () => { currentPart = Number(btn.dataset.part); populatePreview(videoInfo); }));
-    } else { list.hidden = true; list.innerHTML = ""; }
-  }
-
-  function runAd(controller, label) {
-    return new Promise((resolve) => {
-      if (!controller) { resolve(); return; }
-      let settled = false;
-      const finish = () => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(safetyTimer);
-        resolve();
-      };
-      const safetyTimer = setTimeout(() => { console.warn(`Adsgram (${label}): timeout, skipping`); finish(); }, 8000);
-      controller.show().then(finish).catch((result) => { console.warn(`Adsgram (${label}): ad not completed`, result); finish(); });
-    });
-  }
-
-  els.watchBtn.addEventListener("click", () => {
-    els.watchBtn.disabled = true;
-    els.watchBtnLabel.textContent = "Loading...";
-    runAd(AdController1, "block " + ADSGRAM_BLOCK_ID_1)
-      .then(() => runAd(AdController2, "block " + ADSGRAM_BLOCK_ID_2))
-      .then(() => runAd(AdController3, "block " + ADSGRAM_BLOCK_ID_3))
-      .then(() => runAd(AdController4, "block " + ADSGRAM_BLOCK_ID_4))
-      .then(() => openPlayer(currentPart));
+  /* video events */
+  V.addEventListener("loadedmetadata", () => {
+    if (S.pendingSeek > 0 && isFinite(V.duration)) { try { V.currentTime = clamp(S.pendingSeek, 0, Math.max(0, V.duration - 1)); } catch (e) {} }
+    S.pendingSeek = 0; V.playbackRate = S.rate; updateTimes();
+  });
+  V.addEventListener("timeupdate", () => { updateTimes(); saveProgress(false); });
+  V.addEventListener("progress", updateTimes);
+  V.addEventListener("durationchange", updateTimes);
+  V.addEventListener("waiting", () => setBuffering(true));
+  V.addEventListener("seeking", () => setBuffering(true));
+  V.addEventListener("seeked", () => setBuffering(false));
+  V.addEventListener("canplay", () => setBuffering(false));
+  V.addEventListener("playing", () => {
+    setBuffering(false); S.started = true; S.recoveries = 0; setPlayIcon(); showControls(); acquireWake(); renderParts();
+  });
+  V.addEventListener("pause", () => { setPlayIcon(); showControls(false); releaseWake(); saveProgress(true); renderParts(); });
+  V.addEventListener("volumechange", updateMute);
+  V.addEventListener("ratechange", () => { $("btnSpeed").textContent = V.playbackRate + "x"; });
+  V.addEventListener("error", onVideoError);
+  V.addEventListener("ended", () => {
+    setPlayIcon(); showControls(false); releaseWake();
+    if (S.resume.w.indexOf(S.part) < 0) S.resume.w.push(S.part);
+    S.resume.t[S.part] = 0; persistResume(); renderParts();
+    const next = partByNo(S.part + 1);
+    if (next && S.autoNext) startNextCountdown(next);
   });
 
-  els.retryBtn.addEventListener("click", () => {
-    document.getElementById("error").style.display = "none";
-    document.getElementById("loading").style.display = "flex";
-    loadInfo();
+  /* error overlay */
+  $("errRetry").addEventListener("click", () => {
+    $("errOverlay").hidden = true; setBuffering(true);
+    playPart(S.part, { startAt: V.currentTime || 0, force: true });
+  });
+  $("errDownload").addEventListener("click", () => startDownload(S.part));
+
+  /* below the player */
+  $("btnDownload").addEventListener("click", () => startDownload(S.part));
+  $("btnShare").addEventListener("click", () => {
+    const link = CONFIG.APP_LINK + "?startapp=" + S.post + "_" + S.part;
+    openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(S.info.title));
+  });
+  $("autoNext").addEventListener("click", () => {
+    S.autoNext = !S.autoNext;
+    try { localStorage.setItem("fp_autonext", S.autoNext ? "1" : "0"); } catch (e) {}
+    $("autoNext").setAttribute("aria-checked", String(S.autoNext));
+    if (!S.autoNext) cancelNext();
+  });
+  $("partsList").addEventListener("click", (e) => {
+    const dl = e.target.closest("[data-dl]");
+    if (dl) { e.stopPropagation(); startDownload(Number(dl.dataset.dl)); return; }
+    const row = e.target.closest("[data-part]");
+    if (!row) return;
+    const n = Number(row.dataset.part);
+    haptic("light");
+    if (n === S.part) { V.paused ? safePlay() : null; $("playerScreen").scrollTo && $("playerScreen").scrollTo({ top: 0, behavior: "smooth" }); }
+    else { saveProgress(true); playPart(n); $("playerScreen").scrollTo && $("playerScreen").scrollTo({ top: 0, behavior: "smooth" }); }
+  });
+  $("partsList").addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.dataset && e.target.dataset.part) { e.preventDefault(); e.target.click(); }
   });
 
-  async function openPlayer(partNo) {
-    currentPart = Number(partNo || currentPart);
-    try {
-      const res = await fetch(`${STREAM_SERVER}/api/stream-token/${postNo}/${currentPart}`, { method: "POST", headers: { "X-Telegram-Init-Data": initData() } });
-      if (!res.ok) throw new Error("Could not authorize this stream");
-      const tokenData = await res.json();
-      els.vid.src = `${STREAM_SERVER}/stream/${postNo}/${currentPart}?token=${encodeURIComponent(tokenData.token)}`;
-      els.playerWrap.style.display = "block";
-      tg?.BackButton?.show();
-      showControls(true);
-      showKbHint();
-      const playPromise = els.vid.play();
-      if (playPromise && playPromise.catch) playPromise.catch(() => {});
-    } catch (e) {
-      showError("Playback unavailable", e.message || "Could not authorize this video.");
-    }
-  }
-
-  function showKbHint() {
-    els.kbHint.classList.add("show");
-    clearTimeout(kbHintTimeout);
-    kbHintTimeout = setTimeout(() => els.kbHint.classList.remove("show"), 4000);
-  }
-
-  els.backBtn.addEventListener("click", () => {
-    els.vid.pause();
-    els.playerWrap.style.display = "none";
-    els.previewOverlay.style.display = "flex";
-    els.watchBtn.disabled = false;
-    els.watchBtnLabel.textContent = "Watch Now";
-    els.playerErrorOverlay.style.display = "none";
-    els.vid.src = "";
-    tg?.BackButton?.hide();
-  });
-
-  let hideTimer = null;
-  function showControls(persist) {
-    els.playerRoot.classList.add("show-controls");
-    clearTimeout(hideTimer);
-    if (!persist && !els.vid.paused) {
-      hideTimer = setTimeout(() => els.playerRoot.classList.remove("show-controls"), 3000);
-    }
-  }
-  els.tapLayer.addEventListener("click", () => {
-    if (els.playerRoot.classList.contains("show-controls")) {
-      els.playerRoot.classList.remove("show-controls");
-      clearTimeout(hideTimer);
-    } else {
-      showControls(false);
-    }
-    els.speedMenu.hidden = true;
-  });
-
-  function togglePlay() {
-    if (els.vid.paused) els.vid.play(); else els.vid.pause();
-  }
-  els.centerPlayBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePlay(); });
-  els.vid.addEventListener("play",  () => { els.centerPlayBtn.textContent = "⏸"; showControls(false); });
-  els.vid.addEventListener("pause", () => { els.centerPlayBtn.textContent = "▶"; showControls(true); });
-  els.vid.addEventListener("ended", () => { els.centerPlayBtn.textContent = "↻"; showControls(true); });
-
-  els.vid.addEventListener("waiting", () => { els.bufferingSpinner.style.display = "block"; });
-  els.vid.addEventListener("playing", () => { els.bufferingSpinner.style.display = "none"; });
-  els.vid.addEventListener("canplay", () => { els.bufferingSpinner.style.display = "none"; });
-
-  els.skipBackBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    els.vid.currentTime = Math.max(0, els.vid.currentTime - 10);
-    showControls(false);
-    showKbHint();
-  });
-  els.skipFwdBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    els.vid.currentTime = Math.min(els.vid.duration || Infinity, els.vid.currentTime + 10);
-    showControls(false);
-    showKbHint();
-  });
-
-  els.vid.addEventListener("loadedmetadata", () => {
-    els.timeDuration.textContent = fmtDur(els.vid.duration) || "0:00";
-    updateSeekUI();
-  });
-  els.vid.addEventListener("timeupdate", () => {
-    if (isScrubbing) return;
-    updateSeekUI();
-  });
-  els.vid.addEventListener("progress", () => { updateBufferedProgress(); });
-
-  function updateBufferedProgress() {
-    if (!els.vid.buffered.length || !els.vid.duration) return;
-    let maxEnd = 0;
-    for (let i = 0; i < els.vid.buffered.length; i++) {
-      const end = els.vid.buffered.end(i);
-      if (end > maxEnd) maxEnd = end;
-    }
-    const pct = Math.min((maxEnd / els.vid.duration) * 100, 100);
-    els.seekBuffered.style.width = pct + "%";
-  }
-
-  function updateSeekUI() {
-    const dur = els.vid.duration || 0;
-    const cur = els.vid.currentTime || 0;
-    const pct = dur ? (cur / dur) * 100 : 0;
-    els.seekProgress.style.width = pct + "%";
-    els.seekThumb.style.left = pct + "%";
-    els.seekInput.value = dur ? Math.round((cur / dur) * 1000) : 0;
-    els.timeCurrent.textContent = fmtDur(cur) || "0:00";
-    updateBufferedProgress();
-  }
-
-  els.seekInput.addEventListener("input", () => {
-    isScrubbing = true;
-    const dur = els.vid.duration || 0;
-    const pct = els.seekInput.value / 1000;
-    els.seekProgress.style.width = (pct * 100) + "%";
-    els.seekThumb.style.left = (pct * 100) + "%";
-    const cur = pct * dur;
-    els.timeCurrent.textContent = fmtDur(cur) || "0:00";
-    showControls(true);
-  });
-  els.seekInput.addEventListener("change", () => {
-    const dur = els.vid.duration || 0;
-    els.vid.currentTime = (els.seekInput.value / 1000) * dur;
-    isScrubbing = false;
-    showControls(false);
-  });
-
-  els.speedBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    els.speedMenu.hidden = !els.speedMenu.hidden;
-    showControls(true);
-  });
-  els.speedMenu.querySelectorAll("button").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const rate = parseFloat(btn.dataset.speed);
-      els.vid.playbackRate = rate;
-      els.speedBtn.textContent = rate + "x";
-      els.speedMenu.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      els.speedMenu.hidden = true;
-      showControls(false);
-    });
-  });
-
-  els.muteBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    els.vid.muted = !els.vid.muted;
-    els.muteBtn.textContent = els.vid.muted ? "🔊" : "🔊";
-    showControls(false);
-  });
-
-  els.fullscreenBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-    if (fsEl) {
-      (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
-    } else if (els.playerRoot.requestFullscreen) {
-      els.playerRoot.requestFullscreen().catch((err) => { console.warn("Fullscreen failed:", err); });
-    } else if (els.playerRoot.webkitRequestFullscreen) {
-      els.playerRoot.webkitRequestFullscreen();
-    } else if (els.vid.webkitEnterFullscreen) {
-      els.vid.webkitEnterFullscreen();
-    }
-    showControls(false);
-  });
-
-  els.pipBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (document.pictureInPictureElement) {
-      document.exitPictureInPicture().catch(() => {});
-    } else if (els.vid.requestPictureInPicture) {
-      els.vid.requestPictureInPicture().catch((err) => { console.warn("PiP failed:", err); });
-    }
-    showControls(false);
-  });
-
-  els.downloadBtn.addEventListener("click", async (e) => {
-    e.stopPropagation();
-    try {
-      await runAd(AdController2, "download");
-      const res = await fetch(`${STREAM_SERVER}/api/download-token/${postNo}/${currentPart}`, { method: "POST", headers: { "X-Telegram-Init-Data": initData() } });
-      if (!res.ok) throw new Error("Could not create a download link");
-      const data = await res.json();
-      window.location.href = `https://t.me/${data.bot}?start=${encodeURIComponent("d_" + data.token)}`;
-    } catch (err) {
-      console.warn("Download failed", err);
-      showError("Download unavailable", err.message || "Please try again.");
-    }
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if (els.playerWrap.style.display !== "block") return;
-    const key = e.key;
-    if (key === " " || key === "Space") {
-      e.preventDefault();
-      togglePlay();
-      showKbHint();
-    } else if (key === "ArrowRight") {
-      e.preventDefault();
-      els.vid.currentTime = Math.min(els.vid.duration || Infinity, els.vid.currentTime + 10);
-      showKbHint();
-    } else if (key === "ArrowLeft") {
-      e.preventDefault();
-      els.vid.currentTime = Math.max(0, els.vid.currentTime - 10);
-      showKbHint();
-    } else if (key === "f" || key === "F") {
-      e.preventDefault();
-      els.fullscreenBtn.click();
-    } else if (key === "m" || key === "M") {
-      e.preventDefault();
-      els.muteBtn.click();
-    }
-  });
-
-  els.vid.addEventListener("error", () => {
-    els.bufferingSpinner.style.display = "none";
-    console.error("Video error", els.vid.error);
-    els.playerErrorOverlay.style.display = "flex";
-    let msg = "Could not load this video. Check your connection and try again.";
-    if (els.vid.error) {
-      switch (els.vid.error.code) {
-        case 1: msg = "Video loading aborted."; break;
-        case 2: msg = "Network error – check your connection."; break;
-        case 3: msg = "Video decoding failed. Try again later."; break;
-        case 4: msg = "Video format not supported."; break;
-      }
-    }
-    els.playerErrMsg.textContent = msg;
-  });
-
-  els.playerRetryBtn.addEventListener("click", () => {
-    els.playerErrorOverlay.style.display = "none";
-    els.vid.load();
-    els.vid.play().catch(() => {});
-  });
-
+  /* lifecycle */
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && els.vid && !els.vid.paused) {
-      els.vid.pause();
-    }
+    if (document.hidden && S.inPlayer) { try { V.pause(); } catch (e) {} saveProgress(true); }
   });
-
-  window.addEventListener("popstate", () => {
-    if (els.playerWrap.style.display === "block") {
-      els.backBtn.click();
-    }
+  window.addEventListener("pagehide", () => { if (S.inPlayer) saveProgress(true); });
+  window.addEventListener("offline", () => toast("You are offline", "err"));
+  window.addEventListener("online", () => toast("Back online", "ok"));
+  document.addEventListener("keydown", (e) => {
+    if (!S.inPlayer || e.target.closest("button,[role=slider]")) return;
+    const k = e.key.toLowerCase();
+    if (k === " " || k === "k") { e.preventDefault(); V.paused ? safePlay() : V.pause(); }
+    else if (k === "arrowleft" || k === "j") seekBy(-CONFIG.SEEK_STEP, true);
+    else if (k === "arrowright" || k === "l") seekBy(CONFIG.SEEK_STEP, true);
+    else if (k === "m") { V.muted = !V.muted; }
+    else if (k === "f") toggleFs();
+    else if (k === "n" && partByNo(S.part + 1)) playPart(S.part + 1);
+    else if (k === "p" && partByNo(S.part - 1)) playPart(S.part - 1);
   });
+}
 
-}); // end DOMContentLoaded
+/* =====================================================================
+   Boot
+   ===================================================================== */
+async function boot() {
+  showScreen("loading");
+  const sp = parseStart();
+  log("api", API, "start", JSON.stringify(sp), "inTelegram", !!initData());
+  if (!sp.post) {
+    return showFatal("No video selected", "Open a post from the channel and tap Watch or one of the Part buttons.", false);
+  }
+  S.post = sp.post;
+  try {
+    S.info = await api("/api/posts/" + S.post, { retries: 2 });
+  } catch (e) {
+    return showFatal(e instanceof ApiError && e.status === 404 ? "Post not found" : "Could not load the video", errorText(e), !(e instanceof ApiError && e.status === 404));
+  }
+  await loadResume();
+  const wanted = sp.part || (partByNo(S.resume.p) ? S.resume.p : 1);
+  S.startPart = partByNo(wanted) ? wanted : 1;
+  S.part = S.startPart;
+  renderPreview();
+}
+
+setupTelegram();
+wire();
+boot();
+});
 </script>
 </body>
 </html>
