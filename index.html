@@ -207,17 +207,26 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
 .pmeta .chips{margin-top:8px;gap:4px}
 .pmeta .tag{padding:0 6px;font-size:10px}
 #playerScreen .part .prog{background:var(--blue)}
-/* title card update */
-#playerScreen .infobox{padding:17px 16px 13px;background:#13141c;border:1px solid #1f2028;border-radius:13px}
-#playerScreen .infobox h3{font-size:15px;font-weight:700;line-height:1.35;color:#fff}
-.infobox .chips{margin-top:11px;gap:6px}
-.infobox .tag{height:21px;padding:0 9px;border-radius:6px;font-size:11.5px}
-.infobox .tag.hd{font-size:11px}
 @media (orientation:landscape) and (max-height:520px){
   #playerScreen>*{max-width:none}
   #playerScreen .backbar{display:none}
   #playerScreen .player{width:100%;max-width:none;border-radius:0;box-shadow:none}
 }
+
+/* ---------- new preview (opening) screen ---------- */
+#preview{justify-content:flex-start;background:#0d0d11;font-family:Inter,system-ui,sans-serif;padding:calc(16px + var(--safe-t)) 12px calc(18px + var(--safe-b))}
+#preview .card{width:100%;max-width:450px;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible}
+#preview .thumb{background:#000;border-radius:14px}
+#preview .thumb .fb,#preview .thumb .shade,#preview .thumb .play,#preview .thumb .chip,#pvParts{display:none}
+#preview .body{padding:12px 0 0}
+.pvbox{padding:17px 16px 13px;background:#13141c;border:1px solid #1f2028;border-radius:13px}
+#preview .title{font-size:15px;line-height:1.35;color:#fff;margin:0;overflow-wrap:anywhere}
+#preview .meta{gap:6px;margin:11px 0 0}
+#preview .meta span{display:inline-flex;align-items:center;height:21px;padding:0 9px;border-radius:6px;background:#202027;color:#9a9ba5;font-size:11.5px;font-weight:400}
+#preview .meta #pvParts{display:none}
+#preview .meta .hd{background:#172442;color:#5b9cf6;font-weight:700}
+#preview .actions{margin-top:9px}
+#preview #watchBtn{height:50px;border-radius:9px;background:#236bf4;font-size:15.5px;font-weight:600}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400&family=Inter:wght@400;600;700&family=Syne:wght@700&display=swap" rel="stylesheet">
 </head>
@@ -265,10 +274,12 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
         <div class="chip" id="pvChip" hidden></div>
       </div>
       <div class="body">
+        <div class="pvbox">
         <h1 class="title" id="pvTitle"></h1>
-        <div class="meta"><span id="pvParts"></span><span id="pvSize"></span><span id="pvDur"></span></div>
+        <div class="meta"><span id="pvParts"></span><span id="pvSize"></span><span id="pvDur"></span><span class="hd">HD</span></div>
+        </div>
         <div class="actions">
-          <button class="btn block" id="watchBtn"><svg class="i"><use href="#i-play"/></svg><span id="watchLabel">Watch Now</span></button>
+          <button class="btn block" id="watchBtn"><span id="watchLabel">Open Now</span></button>
           <button class="link" id="startOver" hidden>Start over</button>
         </div>
       </div>
@@ -650,16 +661,12 @@ function renderPreview() {
   const info = S.info;
   $("pvTitle").textContent = info.title || "Post " + info.post_no;
   $("pvParts").textContent = info.parts_count + (info.parts_count === 1 ? " part" : " parts");
-  $("pvSize").textContent = fmtSize(info.size);
-  $("pvDur").textContent = fmtLong(info.duration);
+  $("pvSize").textContent = "📦 " + fmtSize(info.size);
+  $("pvDur").textContent = "⏱\uFE0E " + fmtClock(info.duration);
   const chip = $("pvChip");
   if (info.parts_count > 1) { chip.hidden = false; chip.textContent = "Part " + S.startPart + " of " + info.parts_count; } else chip.hidden = true;
 
   const pos = savedPos(S.startPart);
-  let label = "Watch Now";
-  if (pos) label = "Continue · " + (info.parts_count > 1 ? "Part " + S.startPart + " · " : "") + fmtClock(pos);
-  else if (info.parts_count > 1 && S.startPart > 1) label = "Watch Part " + S.startPart;
-  $("watchLabel").textContent = label;
   $("startOver").hidden = !pos;
 
   const img = $("pvThumb"), fb = $("pvFallback");
@@ -1094,21 +1101,6 @@ function wire() {
 
   /* below the player */
   $("btnDownload").addEventListener("click", () => startDownload(S.part));
-  $("btnShare").addEventListener("click", () => {
-    let link;
-    if (CONFIG.APP_LINK) {
-      link = CONFIG.APP_LINK + "?startapp=" + S.post + "_" + S.part;
-    } else {
-      const shareUrl = new URL(location.href);
-      shareUrl.hash = "";
-      shareUrl.searchParams.delete("startapp");
-      shareUrl.searchParams.delete("tgWebAppStartParam");
-      shareUrl.searchParams.set("post", String(S.post));
-      shareUrl.searchParams.set("part", String(S.part));
-      link = shareUrl.href;
-    }
-    openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(S.info.title));
-  });
   $("autoNext").addEventListener("click", () => {
     S.autoNext = !S.autoNext;
     try { localStorage.setItem("fp_autonext", S.autoNext ? "1" : "0"); } catch (e) {}
