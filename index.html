@@ -171,7 +171,55 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
   .now,.parts{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- new player page design ---------- */
+#playerScreen{--bg2:#090d17;--card2:#12141e;--soft:#12161f;--line2:#1b202c;--blue:#5b9cf6;background:var(--bg2);font-family:Inter,system-ui,sans-serif}
+#playerScreen>*{width:100%;max-width:480px;margin-left:auto;margin-right:auto;flex:none}
+#playerScreen .pad-top{background:var(--bg2)}
+#playerScreen .backbar{padding:13px 15px 0;margin-bottom:23px}
+.backbtn{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;background:var(--soft);border:1px solid var(--line2);border-radius:9px;color:#66718c;font:400 13.5px 'DM Sans',sans-serif}
+.backbtn svg.i{width:18px;height:18px}
+#playerScreen .player{width:calc(100% - 30px);max-width:450px;border-radius:15px;overflow:hidden;box-shadow:0 0 0 15px var(--bg2)}
+#playerScreen .player:fullscreen{width:100vw;max-width:none;border-radius:0}
+#playerScreen .player:-webkit-full-screen{width:100vw;max-width:none;border-radius:0}
+#btnBack{display:none}
+#playerScreen .now{padding:9px 15px 0}
+.infobox{padding:15px 15px 13px;background:var(--card2);border:1px solid var(--line2);border-radius:12px}
+#playerScreen .infobox h3{font-size:13.5px;font-weight:600;margin:0;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:6px;background:#202027;color:#9a9ba5;font-size:11px;white-space:nowrap}
+.tag.hd{background:#172442;color:var(--blue);font-weight:700}
+.dlbtn,.sharebtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.dlbtn{height:41px;margin-top:7px;border-radius:12px;background:linear-gradient(100deg,#0ea5e9,#6366f1);color:#fff;font:700 13.5px Syne,sans-serif}
+.dlbtn:disabled{opacity:.7}
+.sharebtn{height:34px;margin-top:9px;background:var(--soft);border:1px solid var(--line2);border-radius:10px;color:#66718c;font:400 13.5px 'DM Sans',sans-serif}
+.sharebtn svg.i{width:16px;height:16px}
+#playerScreen .parts{padding:24px 15px calc(28px + var(--safe-b))}
+#playerScreen .parts .head{padding:0 0 11px}
+#playerScreen .parts .head h4{font-size:17px;font-weight:700;color:#eceef3;text-transform:none;letter-spacing:0}
+#playerScreen .part{align-items:stretch;gap:8px;padding:7px;background:#111;border:1px solid #8d8d8d;border-radius:9px}
+#playerScreen .part.active{border-color:var(--blue)}
+.pthumb{width:43%;aspect-ratio:3/2;flex:none;border-radius:7px;background:#424242;display:grid;place-items:center}
+.pthumb span{width:31px;height:31px;border-radius:50%;background:#f4f4f4;color:#bbb;display:grid;place-items:center}
+.pthumb svg.i{width:18px;height:18px}
+.pmeta{min-width:0;flex:1}
+.pmeta b{display:block;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.pmeta .chips{margin-top:8px;gap:4px}
+.pmeta .tag{padding:0 6px;font-size:10px}
+#playerScreen .part .prog{background:var(--blue)}
+/* title card update */
+#playerScreen .infobox{padding:17px 16px 13px;background:#13141c;border:1px solid #1f2028;border-radius:13px}
+#playerScreen .infobox h3{font-size:15px;font-weight:700;line-height:1.35;color:#fff}
+.infobox .chips{margin-top:11px;gap:6px}
+.infobox .tag{height:21px;padding:0 9px;border-radius:6px;font-size:11.5px}
+.infobox .tag.hd{font-size:11px}
+@media (orientation:landscape) and (max-height:520px){
+  #playerScreen>*{max-width:none}
+  #playerScreen .backbar{display:none}
+  #playerScreen .player{width:100%;max-width:none;border-radius:0;box-shadow:none}
+}
 </style>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400&family=Inter:wght@400;600;700&family=Syne:wght@700&display=swap" rel="stylesheet">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -230,6 +278,7 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
   <!-- player -->
   <section id="playerScreen" class="screen" hidden>
     <div class="pad-top"></div>
+    <div class="backbar"><button class="backbtn" id="btnBackTop"><svg class="i"><use href="#i-back"/></svg>Back to Videos</button></div>
     <div class="player show" id="player">
       <video id="vid" playsinline webkit-playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture="false"></video>
       <div class="tap" id="tap"></div>
@@ -288,17 +337,17 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
     </div>
 
     <div class="now">
-      <h3 id="nowTitle"></h3>
-      <div class="sub" id="nowSub"></div>
-      <div class="row">
-        <button class="btn" id="btnDownload"><svg class="i"><use href="#i-dl"/></svg><span>Download Now</span></button>
-        <button class="btn ghost" id="btnShare" hidden style="flex:0 0 auto;padding:0 16px"><svg class="i"><use href="#i-share"/></svg></button>
+      <div class="infobox">
+        <h3 id="nowTitle"></h3>
+        <div class="chips" id="nowSub"></div>
       </div>
+      <button class="dlbtn" id="btnDownload"><svg width="13" height="16" viewBox="0 0 13 16" fill="#fff"><path d="M8 0 0 9.2h5L4 16l9-9.8H7.6z"/></svg><span>Download Now</span></button>
+      <button class="sharebtn" id="btnShare" hidden><svg class="i"><use href="#i-share"/></svg>Share Video Link</button>
     </div>
 
     <div class="parts">
       <div class="head">
-        <h4 id="partsHead">Parts</h4>
+        <h4>More Parts</h4>
         <button class="switch" id="autoNext" role="switch" aria-checked="true"><span>Auto-next</span><i></i></button>
       </div>
       <div id="partsList"></div>
@@ -901,13 +950,16 @@ function leavePlayer() {
 }
 
 /* ---- now playing + parts list ---- */
+function fillTags(box, p) {
+  box.textContent = "";
+  if (p) box.append(el("span", "tag", "📦 " + fmtSize(p.size)), el("span", "tag", "⏱\uFE0E " + fmtClock(p.duration)));
+  box.appendChild(el("span", "tag hd", "HD"));
+}
 function renderNow() {
   const info = S.info, p = partByNo(S.part);
-  const name = (p && p.title) || "Part " + S.part;
   $("ctlTitle").textContent = info.title;
-  $("nowTitle").textContent = info.title;
-  $("nowSub").textContent = (info.parts_count > 1 ? "Part " + S.part + " of " + info.parts_count + " · " : "") + (p ? fmtSize(p.size) + " · " + fmtLong(p.duration) : "") + (info.parts_count > 1 ? " · " + name : "");
-  $("partsHead").textContent = "Parts (" + info.parts_count + ")";
+  $("nowTitle").textContent = (p && p.title) || info.title;
+  fillTags($("nowSub"), p);
   $("btnShare").hidden = !CONFIG.APP_LINK;
 }
 function renderParts() {
@@ -918,18 +970,22 @@ function renderParts() {
     const row = el("div", "part" + (active ? " active" : ""));
     row.setAttribute("role", "button"); row.tabIndex = 0; row.dataset.part = String(p.part_no);
 
-    const no = el("div", "no");
-    if (active && !V.paused) { const eq = el("div", "eq"); eq.append(el("i"), el("i"), el("i")); no.appendChild(eq); }
-    else if (done) no.appendChild(svgIcon("i-check"));
-    else no.textContent = String(p.part_no);
+    const thumb = el("div", "pthumb"), circle = el("span");
+    circle.appendChild(svgIcon("i-play"));
+    thumb.appendChild(circle);
 
-    const tx = el("div", "tx");
-    tx.append(el("b", "", p.title || "Part " + p.part_no), el("span", "", fmtSize(p.size) + " · " + fmtLong(p.duration)));
+    const meta = el("div", "pmeta"), tags = el("div", "chips");
+    fillTags(tags, p);
+    if (done) tags.appendChild(el("span", "tag", "✓ Watched"));
+    meta.append(el("b", "", p.title || "Part " + p.part_no), tags);
 
-    const dl = el("button", "dl"); dl.setAttribute("aria-label", "Download part " + p.part_no); dl.dataset.dl = String(p.part_no);
+    const dl = el("button", "dl");
+    dl.type = "button";
+    dl.setAttribute("aria-label", "Download part " + p.part_no);
+    dl.dataset.dl = String(p.part_no);
     dl.appendChild(svgIcon("i-dl"));
 
-    row.append(no, tx, dl);
+    row.append(thumb, meta, dl);
     const pos = Number(S.resume.t[p.part_no]) || 0;
     if (pos && p.duration) { const bar = el("div", "prog"); bar.style.width = clamp((done ? 1 : pos / p.duration), 0, 1) * 100 + "%"; row.appendChild(bar); }
     list.appendChild(row);
@@ -978,6 +1034,7 @@ function wire() {
 
   /* player controls */
   $("btnBack").addEventListener("click", leavePlayer);
+  $("btnBackTop").addEventListener("click", leavePlayer);
   $("btnPlay").addEventListener("click", () => {
     if (V.ended) { V.currentTime = 0; }
     V.paused || V.ended ? safePlay() : V.pause();
@@ -1045,6 +1102,7 @@ function wire() {
   /* below the player */
   $("btnDownload").addEventListener("click", () => startDownload(S.part));
   $("btnShare").addEventListener("click", () => {
+    if (!CONFIG.APP_LINK) return;
     const link = CONFIG.APP_LINK + "?startapp=" + S.post + "_" + S.part;
     openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(S.info.title));
   });
