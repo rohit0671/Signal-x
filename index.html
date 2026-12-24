@@ -234,8 +234,6 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
 #fullscreenPage .player{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;border-radius:0!important;box-shadow:none!important;overflow:hidden}
 #fullscreenPage .player video{width:100%;height:100%;object-fit:contain}
 #fullscreenPage .player .ctl,#fullscreenPage .player .tap,#fullscreenPage .player .menu{display:none!important}
-#fullscreenBack{position:absolute;top:calc(132px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));z-index:10000;display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 13px;border:1px solid rgba(255,255,255,.22);border-radius:22px;background:rgba(18,18,22,.68);color:#fff;font:600 14px Inter,system-ui,sans-serif;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);touch-action:manipulation}
-#fullscreenBack .i{width:18px;height:18px}
 #fullscreenMinimize{position:absolute;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px));z-index:10000;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border:1px solid rgba(255,255,255,.22);border-radius:24px;background:rgba(18,18,22,.78);color:#fff;font:600 14px Inter,system-ui,sans-serif;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);touch-action:manipulation}
 #fullscreenMinimize svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #fullscreenMinimize:active{background:rgba(55,55,68,.9)}
@@ -292,7 +290,6 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
         </div>
         <div class="actions">
           <button class="btn block" id="watchBtn"><span id="watchLabel">Open Now</span></button>
-          <button class="link" id="startOver" hidden>Start over</button>
         </div>
       </div>
     </div>
@@ -377,7 +374,6 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
   </section>
   <section id="fullscreenPage" class="fullscreen-page" hidden aria-label="Full-screen video">
     <div id="fullscreenPlayerMount" class="fullscreen-player-mount"></div>
-    <button id="fullscreenBack" type="button" aria-label="Back to player"><svg class="i"><use href="#i-back"/></svg><span>Back</span></button>
     <button id="fullscreenMinimize" type="button" aria-label="Minimize player" title="Minimize player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span>Minimize</span></button>
   </section>
 </main>
@@ -690,7 +686,6 @@ function renderPreview() {
   if (info.parts_count > 1) { chip.hidden = false; chip.textContent = "Part " + S.startPart + " of " + info.parts_count; } else chip.hidden = true;
 
   const pos = savedPos(S.startPart);
-  $("startOver").hidden = !pos;
 
   const img = $("pvThumb"), fb = $("pvFallback");
   const frame = img.parentElement;
@@ -1111,9 +1106,6 @@ function wire() {
     try { await Ads.run(CONFIG.WATCH_ADS); } finally { $("watchBtn").disabled = false; }
     await openPlayer(S.startPart);
   });
-  $("startOver").addEventListener("click", () => {
-    delete S.resume.t[S.startPart]; persistResume(); renderPreview();
-  });
 
   /* player controls */
   $("btnBack").addEventListener("click", leavePlayer);
@@ -1128,7 +1120,6 @@ function wire() {
   $("btnMute").addEventListener("click", () => { V.muted = !V.muted; updateMute(); showControls(); });
   $("btnSpeed").addEventListener("click", () => { const m = $("speedMenu"); m.hidden = !m.hidden; showControls(!m.hidden ? false : true); });
   $("btnFs").addEventListener("click", toggleFs);
-  $("fullscreenBack").addEventListener("click", leavePlayer);
   $("fullscreenMinimize").addEventListener("click", exitFullscreenView);
   $("btnPip").addEventListener("click", togglePip);
   if (document.pictureInPictureEnabled) $("btnPip").hidden = false;
