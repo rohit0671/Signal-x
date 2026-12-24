@@ -228,6 +228,14 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
 #preview .meta .hd{background:#172442;color:#5b9cf6;font-weight:700}
 #preview .actions{margin-top:9px}
 #preview #watchBtn{height:50px;border-radius:9px;background:linear-gradient(100deg,#0ea5e9,#6366f1);font-size:15.5px;font-weight:600}
+#fullscreenPage[hidden]{display:none!important}
+#fullscreenPage:not([hidden]){display:block;position:fixed;inset:0;z-index:9999;width:100vw;height:100vh;height:100dvh;background:#000;overflow:hidden}
+#fullscreenPlayerMount{position:absolute;inset:0}
+#fullscreenPage .player{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;border-radius:0!important;box-shadow:none!important;overflow:hidden}
+#fullscreenPage .player video{width:100%;height:100%;object-fit:contain}
+#fullscreenPage .player .ctl,#fullscreenPage .player .tap,#fullscreenPage .player .menu{display:none!important}
+#fullscreenBack{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));z-index:10000;display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 13px;border:1px solid rgba(255,255,255,.22);border-radius:22px;background:rgba(18,18,22,.68);color:#fff;font:600 14px Inter,system-ui,sans-serif;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);touch-action:manipulation}
+#fullscreenBack .i{width:18px;height:18px}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400&family=Inter:wght@400;600;700&family=Syne:wght@700&display=swap" rel="stylesheet">
 </head>
@@ -364,6 +372,10 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
       <div id="partsList"></div>
     </div>
   </section>
+  <section id="fullscreenPage" class="fullscreen-page" hidden aria-label="Full-screen video">
+    <div id="fullscreenPlayerMount" class="fullscreen-player-mount"></div>
+    <button id="fullscreenBack" type="button" aria-label="Back to player"><svg class="i"><use href="#i-back"/></svg><span>Back</span></button>
+  </section>
 </main>
 
 <div id="toast" aria-live="polite"></div>
@@ -474,7 +486,8 @@ function setupTelegram() {
   try { tg.setHeaderColor && tg.setHeaderColor("#0b0b12"); } catch (e) {}
   try { tg.setBackgroundColor && tg.setBackgroundColor("#0b0b12"); } catch (e) {}
   try { tg.setBottomBarColor && tg.setBottomBarColor("#0b0b12"); } catch (e) {}
-  try { tg.BackButton && tg.BackButton.onClick(() => { if (S.inPlayer) leavePlayer(); }); } catch (e) {}
+  try { tg.BackButton && tg.BackButton.onClick(() => { if (fullscreenView.active) exitFullscreenView(); else if (S.inPlayer) leavePlayer(); }); } catch (e) {}
+  try { tg.onEvent && tg.onEvent("fullscreenFailed", (e) => log("Telegram fullscreen unavailable", e && (e.error || e.message) || "fallback active")); } catch (e) {}
 }
 
 function parseStart() {
@@ -706,6 +719,7 @@ function renderPreview() {
    Player
    ===================================================================== */
 const V = $("vid"), PL = $("player");
+const fullscreenView = { active: false, originParent: null, originNext: null };
 const ICON = (id) => "#" + id;
 
 function setBuffering(on) { $("spin").hidden = !on; }
@@ -895,22 +909,61 @@ function setRate(r) {
 }
 function updateMute() { $("useMute").setAttribute("href", ICON(V.muted || V.volume === 0 ? "i-mute" : "i-vol")); }
 function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
-async function toggleFs() {
+function enterFullscreenView() {
+  if (fullscreenView.active) return;
+  const page = $("fullscreenPage"), mount = $("fullscreenPlayerMount");
+  fullscreenView.originParent = PL.parentNode;
+  fullscreenView.originNext = PL.nextSibling;
+  fullscreenView.active = true;
+  page.hidden = false;
+  mount.appendChild(PL);
+  PL.classList.add("show");
+  clearTimeout(S.controlsTimer);
+  $("speedMenu").hidden = true;
+  V.controls = true;
+  try { tg && tg.BackButton && tg.BackButton.hide(); } catch (e) {}
   try {
-    if (fsElement()) {
-      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {}
-    } else if (PL.requestFullscreen) {
-      await PL.requestFullscreen({ navigationUI: "hide" });
-      try { screen.orientation && screen.orientation.lock && (await screen.orientation.lock("landscape")); } catch (e) {}
-    } else if (PL.webkitRequestFullscreen) PL.webkitRequestFullscreen();
-    else if (V.webkitEnterFullscreen) V.webkitEnterFullscreen();
-  } catch (e) {
-    log("fullscreen failed", String(e));
-    try { V.webkitEnterFullscreen && V.webkitEnterFullscreen(); } catch (err) {}
-  }
+    if (tg && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0") && typeof tg.requestFullscreen === "function") {
+      tg.requestFullscreen();
+    } else {
+      const request = page.requestFullscreen || page.webkitRequestFullscreen;
+      if (request) {
+        const result = request.call(page, { navigationUI: "hide" });
+        if (result && result.catch) result.catch((e) => log("browser fullscreen unavailable", String(e)));
+      }
+    }
+  } catch (e) { log("fullscreen request failed", String(e)); }
+  updateFsIcon();
 }
-function updateFsIcon() { $("useFs").setAttribute("href", ICON(fsElement() ? "i-fsx" : "i-fs")); }
+function exitFullscreenView() {
+  if (!fullscreenView.active) return;
+  fullscreenView.active = false;
+  const parent = fullscreenView.originParent, next = fullscreenView.originNext;
+  if (parent) {
+    if (next && next.parentNode === parent) parent.insertBefore(PL, next);
+    else parent.appendChild(PL);
+  }
+  $("fullscreenPage").hidden = true;
+  V.controls = false;
+  fullscreenView.originParent = fullscreenView.originNext = null;
+  try { if (tg && tg.BackButton && S.inPlayer) tg.BackButton.show(); } catch (e) {}
+  try {
+    if (tg && tg.isFullscreen && typeof tg.exitFullscreen === "function") {
+      const result = tg.exitFullscreen();
+      if (result && result.catch) result.catch((e) => log("Telegram fullscreen exit failed", String(e)));
+    }
+    else if (fsElement()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) {
+        const result = exit.call(document);
+        if (result && result.catch) result.catch((e) => log("browser fullscreen exit failed", String(e)));
+      }
+    }
+  } catch (e) { log("fullscreen exit failed", String(e)); }
+  updateFsIcon();
+}
+function toggleFs() { fullscreenView.active ? exitFullscreenView() : enterFullscreenView(); }
+function updateFsIcon() { $("useFs").setAttribute("href", ICON(fullscreenView.active || !!fsElement() ? "i-fsx" : "i-fs")); }
 async function togglePip() {
   try {
     if (document.pictureInPictureElement) await document.exitPictureInPicture();
@@ -971,11 +1024,13 @@ async function openPlayer(part) {
   await playPart(part, { autoplay: true });
 }
 function leavePlayer() {
+  const wasFullscreenView = fullscreenView.active;
+  if (wasFullscreenView) exitFullscreenView();
   saveProgress(true);
   try { V.pause(); } catch (e) {}
   S.ignoreErr = true; V.removeAttribute("src"); try { V.load(); } catch (e) {}
   releaseWake(); cancelNext(); $("errOverlay").hidden = true; $("speedMenu").hidden = true;
-  if (fsElement()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
+  if (!wasFullscreenView && fsElement()) { try { const exit = document.exitFullscreen || document.webkitExitFullscreen; if (exit) { const result = exit.call(document); if (result && result.catch) result.catch(() => {}); } } catch (e) {} }
   S.startPart = S.part;
   renderPreview();
 }
@@ -1069,6 +1124,7 @@ function wire() {
   $("btnMute").addEventListener("click", () => { V.muted = !V.muted; updateMute(); showControls(); });
   $("btnSpeed").addEventListener("click", () => { const m = $("speedMenu"); m.hidden = !m.hidden; showControls(!m.hidden ? false : true); });
   $("btnFs").addEventListener("click", toggleFs);
+  $("fullscreenBack").addEventListener("click", exitFullscreenView);
   $("btnPip").addEventListener("click", togglePip);
   if (document.pictureInPictureEnabled) $("btnPip").hidden = false;
   document.addEventListener("fullscreenchange", updateFsIcon);
@@ -1153,6 +1209,7 @@ function wire() {
   window.addEventListener("offline", () => toast("You are offline", "err"));
   window.addEventListener("online", () => toast("Back online", "ok"));
   document.addEventListener("keydown", (e) => {
+    if (fullscreenView.active && (e.key === "Escape" || e.key === "Backspace")) { e.preventDefault(); exitFullscreenView(); return; }
     if (!S.inPlayer || e.target.closest("button,[role=slider]")) return;
     const k = e.key.toLowerCase();
     if (k === " " || k === "k") { e.preventDefault(); V.paused ? safePlay() : V.pause(); }
