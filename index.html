@@ -674,10 +674,24 @@ function renderPreview() {
   $("startOver").hidden = !pos;
 
   const img = $("pvThumb"), fb = $("pvFallback");
-  if (info.has_thumb && !img.getAttribute("src")) {
-    img.onload = () => { img.classList.add("loaded"); fb.hidden = true; };
-    img.onerror = () => { fb.hidden = false; };
-    img.src = API + "/thumb/" + info.post_no;
+  img.onload = null;
+  img.onerror = null;
+  img.classList.remove("loaded");
+  img.removeAttribute("src");
+  fb.hidden = false;
+  const thumbPath = info.has_thumb
+    ? (info.thumbnail_url || ("/thumb/" + encodeURIComponent(S.post)))
+    : "";
+  if (thumbPath) {
+    const thumbUrl = new URL(thumbPath, API + "/").href;
+    img.dataset.thumbUrl = thumbUrl;
+    img.onload = () => {
+      if (img.dataset.thumbUrl === thumbUrl) { img.classList.add("loaded"); fb.hidden = true; }
+    };
+    img.onerror = () => { if (img.dataset.thumbUrl === thumbUrl) fb.hidden = false; };
+    img.src = thumbUrl;
+  } else {
+    img.dataset.thumbUrl = "";
   }
   showScreen("preview");
 }
@@ -1160,6 +1174,10 @@ async function boot() {
     S.info = await api("/api/posts/" + S.post, { retries: 2 });
   } catch (e) {
     return showFatal(e instanceof ApiError && e.status === 404 ? "Post not found" : "Could not load the video", errorText(e), !(e instanceof ApiError && e.status === 404));
+  }
+  if (!S.info || Number(S.info.post_no) !== S.post) {
+    log("post response mismatch", { requested: S.post, received: S.info && S.info.post_no });
+    return showFatal("Could not load the video", "The server returned a different post. Please reopen this video from its channel post.", true);
   }
   await loadResume();
   const wanted = sp.part || (partByNo(S.resume.p) ? S.resume.p : 1);
