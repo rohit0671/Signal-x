@@ -233,8 +233,16 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
 #fullscreenPlayerMount{position:absolute;inset:0}
 #fullscreenPage .player{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;border-radius:0!important;box-shadow:none!important;overflow:hidden}
 #fullscreenPage .player video{width:100%;height:100%;object-fit:contain}
-#fullscreenPage .player .ctl,#fullscreenPage .player .tap,#fullscreenPage .player .menu{display:none!important}
-#fullscreenBack{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));z-index:10000;display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 13px;border:1px solid rgba(255,255,255,.22);border-radius:22px;background:rgba(18,18,22,.68);color:#fff;font:600 14px Inter,system-ui,sans-serif;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);touch-action:manipulation}
+#fullscreenPage .player .tap{display:none!important}
+#fullscreenPage .player .ctl{display:flex!important;position:absolute!important;inset:0!important;z-index:10!important;opacity:1!important;pointer-events:none!important;background:linear-gradient(transparent 52%,rgba(0,0,0,.28) 72%,rgba(0,0,0,.1) 100%)}
+#fullscreenPage .player .ctl .top{display:none!important}
+#fullscreenPage .player .ctl .mid{position:absolute;left:0;right:0;bottom:calc(174px + env(safe-area-inset-bottom,0px));z-index:2;display:flex!important;align-items:center;justify-content:center;gap:22px;pointer-events:auto}
+#fullscreenPage .player .ctl .bot{position:absolute;left:12px;right:12px;bottom:calc(82px + env(safe-area-inset-bottom,0px));z-index:2;padding:8px 10px 6px!important;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(16,16,23,.88);box-shadow:0 8px 28px rgba(0,0,0,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);pointer-events:auto}
+#fullscreenPage .player .ctl .bot .seekrow{gap:6px}
+#fullscreenPage .player .ctl .bot .time{min-width:38px;font-size:11px}
+#fullscreenPage .player .menu[hidden]{display:none!important}
+#fullscreenPage .player .menu:not([hidden]){display:flex!important;right:20px;bottom:calc(168px + env(safe-area-inset-bottom,0px));z-index:20}
+#fullscreenBack{position:absolute;top:calc(132px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));z-index:10000;display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 13px;border:1px solid rgba(255,255,255,.22);border-radius:22px;background:rgba(18,18,22,.68);color:#fff;font:600 14px Inter,system-ui,sans-serif;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);touch-action:manipulation}
 #fullscreenBack .i{width:18px;height:18px}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400&family=Inter:wght@400;600;700&family=Syne:wght@700&display=swap" rel="stylesheet">
