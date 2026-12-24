@@ -57,6 +57,8 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
 .card{width:min(440px,100%);background:var(--surface);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45)}
 .thumb{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#1d1840,#12121e);overflow:hidden}
 .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
+.thumb.natural{aspect-ratio:auto}
+.thumb.natural img{position:relative;inset:auto;display:block;width:100%;height:auto;object-fit:contain}
 .thumb img.loaded{opacity:1}
 .thumb .fb{position:absolute;inset:0;display:grid;place-items:center;color:#4b4378}
 .thumb .fb svg{width:56px;height:56px}
@@ -674,9 +676,11 @@ function renderPreview() {
   $("startOver").hidden = !pos;
 
   const img = $("pvThumb"), fb = $("pvFallback");
+  const frame = img.parentElement;
   img.onload = null;
   img.onerror = null;
   img.classList.remove("loaded");
+  frame.classList.remove("natural");
   img.removeAttribute("src");
   fb.hidden = false;
   const thumbPath = info.has_thumb
@@ -686,9 +690,11 @@ function renderPreview() {
     const thumbUrl = new URL(thumbPath, API + "/").href;
     img.dataset.thumbUrl = thumbUrl;
     img.onload = () => {
-      if (img.dataset.thumbUrl === thumbUrl) { img.classList.add("loaded"); fb.hidden = true; }
+      if (img.dataset.thumbUrl === thumbUrl) { frame.classList.add("natural"); img.classList.add("loaded"); fb.hidden = true; }
     };
-    img.onerror = () => { if (img.dataset.thumbUrl === thumbUrl) fb.hidden = false; };
+    img.onerror = () => {
+      if (img.dataset.thumbUrl === thumbUrl) { frame.classList.remove("natural"); img.classList.remove("loaded"); fb.hidden = false; }
+    };
     img.src = thumbUrl;
   } else {
     img.dataset.thumbUrl = "";
