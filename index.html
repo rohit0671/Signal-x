@@ -1128,7 +1128,7 @@ function wire() {
   $("btnMute").addEventListener("click", () => { V.muted = !V.muted; updateMute(); showControls(); });
   $("btnSpeed").addEventListener("click", () => { const m = $("speedMenu"); m.hidden = !m.hidden; showControls(!m.hidden ? false : true); });
   $("btnFs").addEventListener("click", toggleFs);
-  $("fullscreenBack").addEventListener("click", exitFullscreenView);
+  $("fullscreenBack").addEventListener("click", leavePlayer);
   $("fullscreenMinimize").addEventListener("click", exitFullscreenView);
   $("btnPip").addEventListener("click", togglePip);
   if (document.pictureInPictureEnabled) $("btnPip").hidden = false;
