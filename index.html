@@ -201,7 +201,9 @@ svg.i{width:24px;height:24px;fill:currentColor;flex:none}
 #playerScreen .part{align-items:stretch;gap:8px;padding:7px;background:#111;border:1px solid #8d8d8d;border-radius:9px}
 #playerScreen .part.active{border-color:var(--blue)}
 .pthumb{width:43%;aspect-ratio:3/2;flex:none;border-radius:7px;background:#424242;display:grid;place-items:center}
-.pthumb span{width:31px;height:31px;border-radius:50%;background:#f4f4f4;color:#bbb;display:grid;place-items:center}
+.pthumb{position:relative;overflow:hidden}
+.pthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pthumb span{position:relative;z-index:1;width:31px;height:31px;border-radius:50%;background:#f4f4f4;color:#bbb;display:grid;place-items:center}
 .pthumb svg.i{width:18px;height:18px}
 .pmeta{min-width:0;flex:1}
 .pmeta b{display:block;font-size:14px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1056,7 +1058,17 @@ function renderParts() {
 
     const thumb = el("div", "pthumb"), circle = el("span");
     circle.appendChild(svgIcon("i-play"));
-    thumb.appendChild(circle);
+    const pic = el("img");
+    pic.alt = ""; pic.loading = "lazy"; pic.decoding = "async";
+    let triedPost = false;
+    pic.onerror = () => {             // part thumbnail missing: use the post thumbnail, else keep the plain box
+      if (!triedPost && S.info.has_thumb) {
+        triedPost = true;
+        pic.src = new URL(S.info.thumbnail_url || "/thumb/" + S.post, API + "/").href;
+      } else pic.remove();
+    };
+    pic.src = API + "/thumb/" + S.post + "/" + p.part_no;
+    thumb.append(pic, circle);
 
     const meta = el("div", "pmeta"), tags = el("div", "chips");
     fillTags(tags, p);
